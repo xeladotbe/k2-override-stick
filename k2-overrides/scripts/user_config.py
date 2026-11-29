@@ -194,6 +194,18 @@ def variables(parser, defaults, simple):
     return result
 
 
+def pretty(value, nested=False):
+    """A variable_ value laid out as the examples write it: one line per material, 'default' first."""
+    if not isinstance(value, dict) or not value:
+        return repr(value)
+    keys = sorted(value, key=lambda k: (k != 'default', str(k)))
+    entries = ['%r: %s' % (k, pretty(value[k], True)) for k in keys]
+
+    if nested:
+        return '{%s}' % ', '.join(entries)
+    return '{\n%s\n}' % '\n'.join(entry + ',' for entry in entries)
+
+
 def render(parser):
     lines = [GENERATED]
 
@@ -201,7 +213,11 @@ def render(parser):
         lines += ['', '[%s]' % section]
 
         for option in parser.options(section):
-            lines.append('%s: %s' % (option, parser.get(section, option).replace('\n', '\n    ')))
+            value = parser.get(section, option)
+
+            if option.startswith('variable_'):
+                value = pretty(ast.literal_eval(value))
+            lines.append(('%s: %s' % (option, value.replace('\n', '\n    '))).rstrip())
 
     return u'\n'.join(lines) + u'\n'
 
