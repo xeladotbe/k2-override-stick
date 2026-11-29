@@ -1,5 +1,7 @@
 # How it works
 
+## The stick
+
 A firmware update on the K2 Plus can reset the printer configuration, and a
 factory reset wipes it completely. This project keeps all of its files on a USB
 stick instead. From the stick, `bootstrap.sh` sets the printer up:
@@ -8,7 +10,9 @@ stick instead. From the stick, `bootstrap.sh` sets the printer up:
    is plugged in or removed, the other runs at every boot,
 2. copies the `.cfg` files into the printer's config (`printer_data/config/custom/`)
    and adds one line to `printer.cfg`: `[include custom/k2_overrides.cfg]`,
-   which includes the rest,
+   which includes the rest. Your settings file is checked and
+   [headings](configuration.md#headings-stick-installation) are translated on
+   the way,
 3. renames the stock macros it extends (e.g. `START_PRINT` becomes
    `START_PRINT_STOCK`; a backup of the original `gcode_macro.cfg` is kept),
 4. restarts Klipper if anything changed and switches the overrides on.
@@ -54,24 +58,73 @@ flowchart TD
     z["Z-offset for material and plate<br/>(the filament profile may set its own)"] --> print(["Stock START_PRINT, the print runs"])
 ```
 
-Every message along the way starts with `[K2_OVERRIDES]`, see
-[What you see during a print](#what-you-see-during-a-print).
+When the app measures the bed while preparing a print ("Print Calibration"),
+that print uses the app's fresh mesh, without a soak.
+
+## Heat soak
+
+Once the bed has reached its temperature, the printer waits `soak_minutes` so the
+bed is thermally settled. The print is paused meanwhile:
+
+- **Cancel** works at any time and takes effect within about a second.
+- **Resume** (touchscreen, slicer or Fluidd) skips the rest of the soak: the
+  printer starts homing and probing right away and continues the print. The
+  touchscreen and the slicer show a spinner until the print runs.
+
+### Dynamic soak
+
+With `soak_stable_mm_per_min` above `0`, the printer probes the bed middle every
+minute of the soak and the four corners every 5 minutes. It starts the print as
+soon as the middle rises, and each corner moves against the middle, at most that
+many mm per minute: after 7 minutes at the earliest (so it needs `soak_minutes`
+above 7) and after `soak_minutes` at the latest.
+
+Some beds look quiet for the first minutes and deform later (seen on a K2 Plus
+with a 5 mm aluminium plate at 70 °C); there it would stop too early. `K2_TUNE`
+checks your bed for that and suggests `0` if it happens.
+
+### Small prints
+
+A print whose objects cover less than `small_print_coverage_pct` of the bed
+skips the soak. With `small_print_adaptive_mesh: 1` only the area around the
+print is probed (not cached). With `0` it uses the cached full-bed mesh, and the
+soak is only skipped if that mesh can be used.
 
 ## Bed mesh cache
 
 For each combination of bed temperature and plate, the first print measures the
 bed and saves the mesh as a profile, e.g. `bed_mesh_70c_0c_textured_pei_plate`
 (bed 70 °C, chamber 0 °C). Later prints with the same combination load it
-instead of probing the whole bed. First they probe up to 9 of its points over the
-print area (about 30 seconds). If the bed has moved since, it gets measured again
-and the cache is replaced. This happens, for example, right after a long print,
-when the whole machine is warm (seen: 0.04–0.05 mm lower than after a short
-warm-up). Small prints skip this check. Clear the cache after a nozzle change, a Z calibration or
-when a plate looks different: see `K2_CLEAR_MESH_CACHE` under
-[Console commands](commands.md#console-commands). A manual bed calibration (`G29`, or from
-the display) always measures fresh and is not cached, and doesn't replace the
-cache for the next print. When the app measures while preparing a print ("Print
-Calibration"), that print uses the app's fresh mesh instead, without a soak.
+instead of probing the whole bed.
+
+- **Check:** before loading, up to 9 of its points over the print area (3x3) are
+  probed (about 30 seconds). If they differ by more than `mesh_check_tolerance`
+  on average, or any single point does, the bed is measured again and the cache
+  replaced (about 4.5 minutes). This happens, for example, right after a long
+  print, when the whole machine is warm (seen: 0.04–0.05 mm lower than after a
+  short warm-up). Small prints skip the check.
+- **Age:** after `mesh_max_uses` prints it is measured again, since the check only
+  probes a few points.
+- **Clearing:** do it after a nozzle change, a Z calibration or when a plate looks
+  different, with [`K2_CLEAR_MESH_CACHE`](commands.md#console-commands).
+- **Manual calibration** (`G29`, or from the display) always measures fresh, is
+  not cached and doesn't replace the cache.
+
+### A bed that is still moving
+
+A fresh mesh is checked for bed movement. Its middle, measured first and right
+after Z was homed there, must read about 0, and the middle probed again after the
+mesh (about 4.5 minutes later) must not differ by more than
+`mesh_stable_tolerance`. Otherwise the bed was still rising or sinking (not
+soaked through, or the soak was skipped with Resume): the print goes ahead with
+that mesh, but it isn't cached, so the next print measures again. There is no
+second mesh.
+
+The middle is probed first and printed last, and the bed keeps rising a little
+until the first layer. So `mesh_drift_correction` puts that part of the measured
+movement onto this print's Z-offset (`0.5` = half). It only acts from 0.005 mm of
+movement (below that it's probe noise and less than one Z step), only for this
+print, at most `mesh_stable_tolerance`, and never below `min_z_offset`.
 
 ## What you see during a print
 
@@ -87,11 +140,4 @@ All messages start with `[K2_OVERRIDES]`. A typical start:
 [K2_OVERRIDES] Z-offset for PETG on High Temp Plate: 0.007
 ```
 
-The `Plan:` line sums up everything decided for this print. During the soak
-the printer shows the print as **paused**; that is intended.
-
-- **Cancel** works at any time during the soak and takes effect within about
-  a second.
-- **Resume** (touchscreen, slicer or Fluidd) during the soak skips the rest of
-  it: the printer starts homing and probing right away and continues the print.
-  The touchscreen and the slicer show a spinner until the print runs.
+The `Plan:` line sums up everything decided for this print.

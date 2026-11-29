@@ -59,7 +59,7 @@ feedback is welcome.
 7. **Restart.** Save and run `FIRMWARE_RESTART` in the console. The next print
    starts with a `[K2_OVERRIDES] Plan:` line in the console.
 
-Then set up the slicer as below.
+Then [set up the slicer](quick-start.md#3-set-up-the-slicer).
 
 **Changing settings:** edit `custom/00_user_config.cfg` in Fluidd/Mainsail and
 run `FIRMWARE_RESTART`.
