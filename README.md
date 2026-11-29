@@ -11,7 +11,7 @@ and the printer behaves like stock again.
   before it is used again.
 - **Small prints** skip the soak and can mesh only the area around the print.
 - **Tuned for your bed:** `K2_TUNE` measures how your bed behaves when it heats
-  up and sets the soak and the mesh checks from that.
+  up, sets the mesh checks from that and can shorten the soak.
 
 > **Status: beta.** Developed and tested on a **K2 Plus** with firmware
 > **V1.1.6.4** and **V1.1.7.0**. Users report it working on the K2 Plus with

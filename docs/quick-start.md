@@ -84,4 +84,5 @@ as **paused**; that is intended. No such line? See
 ## Next step
 
 Run [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer) once for each
-bed temperature you print at, so the soak and mesh checks fit your bed.
+bed temperature you print at. The mesh checks then fit your bed, and the soak is
+shortened if your bed settles faster than `soak_minutes`.

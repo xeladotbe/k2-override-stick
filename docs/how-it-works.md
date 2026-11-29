@@ -15,7 +15,9 @@ stick instead. From the stick, `bootstrap.sh` sets the printer up:
    the way,
 3. renames the stock macros it extends (e.g. `START_PRINT` becomes
    `START_PRINT_STOCK`; a backup of the original `gcode_macro.cfg` is kept),
-4. restarts Klipper if anything changed and switches the overrides on.
+4. sets Creality's `forced_leveling` in `printer.cfg` to `false` if it is on
+   (it forces a full mesh before every print),
+5. restarts Klipper if anything changed and switches the overrides on.
 
 It runs automatically whenever the stick is plugged in or the printer boots;
 only the very first time (and after a factory reset) you start it by hand.
@@ -38,8 +40,8 @@ flowchart TD
 
     meshq -->|"the app just measured"| appmesh["Use the app's mesh"]
     meshq -->|"small print"| adaptive["Measure only around the print"]
-    meshq -->|"cached for this<br/>temperature and plate"| check["Probe up to 9 of its points"]
-    meshq -->|"none yet, used in 20 prints,<br/>or last measured on a moving bed"| full
+    meshq -->|"cached for this<br/>temperature and plate"| check["Probe up to 10 of its points"]
+    meshq -->|"none yet, used mesh_max_uses times,<br/>or last measured on a moving bed"| full
 
     check -->|matches| load["Load the cached mesh"]
     check -->|"bed changed"| full["Measure the full mesh,<br/>then probe the middle again"]
@@ -64,9 +66,15 @@ that print uses the app's fresh mesh, without a soak.
 ## Heat soak
 
 Once the bed has reached its temperature, the printer waits `soak_minutes` so the
-bed is thermally settled. The print is paused meanwhile:
+bed is thermally settled. The print is paused meanwhile.
 
-- **Cancel** works at any time and takes effect within about a second.
+- **Temperature:** below Creality's `default_bed_temp` (50 °C on the K2 Plus) the
+  bed soaks and is meshed at that temperature; the print's own temperature is set
+  afterwards.
+- **Bed still hot** from the last print (more than 3 °C over): the printer first
+  waits for it to come down, at most 10 minutes, then soaks anyway with a warning.
+- **Cancel** works at any time and takes effect within about a second, a little
+  longer while the printer is homing or probing.
 - **Resume** (touchscreen, slicer or Fluidd) skips the rest of the soak: the
   printer starts homing and probing right away and continues the print. The
   touchscreen and the slicer show a spinner until the print runs.
@@ -86,7 +94,8 @@ checks your bed for that and suggests `0` if it happens.
 ### Small prints
 
 A print whose objects cover less than `small_print_coverage_pct` of the bed
-skips the soak. With `small_print_adaptive_mesh: 1` only the area around the
+skips the soak. The size comes from the object outlines the slicer writes for
+**Exclude Object**; if your G-code has none, no print counts as small. With `small_print_adaptive_mesh: 1` only the area around the
 print is probed (not cached). With `0` it uses the cached full-bed mesh, and the
 soak is only skipped if that mesh can be used.
 
@@ -98,7 +107,7 @@ bed and saves the mesh as a profile, e.g. `bed_mesh_70c_0c_textured_pei_plate`
 instead of probing the whole bed.
 
 - **Check:** before loading, up to 9 of its points over the print area (3x3) are
-  probed (about 30 seconds). If they differ by more than `mesh_check_tolerance`
+  probed, plus the bed middle if it isn't among them (about 30 seconds). If they differ by more than `mesh_check_tolerance`
   on average, or any single point does, the bed is measured again and the cache
   replaced (about 4.5 minutes). This happens, for example, right after a long
   print, when the whole machine is warm (seen: 0.04–0.05 mm lower than after a
@@ -131,13 +140,16 @@ print, at most `mesh_stable_tolerance`, and never below `min_z_offset`.
 All messages start with `[K2_OVERRIDES]`. A typical start:
 
 ```
-[K2_OVERRIDES] Plan: PETG on High Temp Plate, bed 70C, mesh load bed_mesh_70c_0c_high_temp_plate, soak 5.0 min, Z-offset 0.007
+[K2_OVERRIDES] tune_profile good: no K2_TUNE result for 70C (run K2_TUNE BED_TEMP=70), using the config
+[K2_OVERRIDES] Plan: PETG on High Temp Plate, bed 70C, mesh load bed_mesh_70c_0c_high_temp_plate (check 0.025 mm), soak 5.0 min, Z-offset 0.007
 [K2_OVERRIDES] Heat soak: bed to 70C, then 5.0 min, print paused meanwhile
 [K2_OVERRIDES] Bed at 70C, soaking 5.0 min
 [K2_OVERRIDES] Heat soak: 4 min left
 ...
-[K2_OVERRIDES] Loading cached mesh: bed_mesh_70c_0c_high_temp_plate
+[K2_OVERRIDES] Mesh check bed_mesh_70c_0c_high_temp_plate: middle +0.004, mean +0.004, max 0.004, spread 0.000 (tolerance 0.025): cache ok. X5 Y5 +0.004, ...
 [K2_OVERRIDES] Z-offset for PETG on High Temp Plate: 0.007
 ```
 
-The `Plan:` line sums up everything decided for this print.
+The `Plan:` line sums up everything decided for this print. The first line only
+appears while there is no [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer)
+result for that bed temperature.

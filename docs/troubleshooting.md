@@ -25,6 +25,7 @@ ssh root@<printer-ip> "logread | grep k2-overrides"
 | No `[K2_OVERRIDES]` lines at the print start although the stick is plugged in | Does `K2_STATUS` show `Override active: 0`? The log shows `Stick removed` when the stick briefly dropped off the USB bus; a stick that is back within 15 s keeps the overrides on. Check that it sits firmly, re-plug it, or run `SET_OVERRIDE_ACTIVE VALUE=1`. |
 | Z-offset or soak ignore the material/plate | Does the `Plan:` line show your material and plate? If not, check the [slicer setup](quick-start.md#3-set-up-the-slicer). Plate names must match exactly, including upper/lower case. |
 | A setting shows `0` unexpectedly | In the advanced notation, your file lists the setting without a `'default'` (it replaces the default completely), or an outer `'default'` per plate lacks its own `'default'`. |
+| The print stays paused after the soak with an error | The start sequence stopped (e.g. a probing error). **Resume** runs it again; cancel the print if it keeps failing. |
 | `ERROR: ...` lines at the print start | A `K2_` parameter or `MATERIAL`/`BED_TYPE` value was rejected; the line says why. |
 | A full mesh before every print, even with "Print Calibration" off | Check `printer.cfg` → `[virtual_sdcard]` → `forced_leveling`: it must be `false` (the `Plan:` line and `K2_STATUS` warn when it's on). The stick installation sets it on every boot; a manual installation has to do it by hand. Also check the slicer's start G-code: a profile made for another firmware may call `BED_MESH_CALIBRATE` itself. |
 | Fluidd shows no temperatures, macros or limits | A setting with an invalid value, e.g. `variable_tune_profile: {'best'}` instead of `'best'`, got onto the printer (manual installation, or an older version of the stick). Fix it and restart Klipper (stick installation: plug the stick in again). |
@@ -64,8 +65,9 @@ Cached meshes that are gone get measured again on the first prints.
 
 ## Uninstalling
 
-**Temporarily:** pull the stick (or run `SET_OVERRIDE_ACTIVE VALUE=0`). The
-printer behaves like stock about 15 s later.
+**Temporarily:** pull the stick; the printer behaves like stock about 15 s later.
+`SET_OVERRIDE_ACTIVE VALUE=0` does the same at once, but with the stick plugged in
+only until the next restart or re-plug.
 
 **Completely:** with the stick plugged in and nothing printing, run
 
@@ -77,6 +79,10 @@ It removes the trigger scripts, the includes and files in the printer's config,
 the cached mesh profiles (`bed_mesh_*`) and the stored `K2_TUNE` results, gives
 the stock macros their names back and restarts Klipper. Afterwards the stick does
 nothing anymore, even when plugged in. A factory reset removes everything as well.
+
+One change stays: if the bootstrap turned `forced_leveling` off in
+`printer.cfg` (`[virtual_sdcard]`), set it back to `true` yourself if you want
+Creality's full mesh before every print again.
 
 ## Known limitations
 

@@ -4,13 +4,13 @@ Type these in the Fluidd/Mainsail console:
 
 | Command | What it does |
 |---|---|
-| `SET_OVERRIDE_ACTIVE VALUE=0` | Switch the overrides off without pulling the stick (`VALUE=1` switches them on again). |
+| `SET_OVERRIDE_ACTIVE VALUE=0` | Switch the overrides off without pulling the stick (`VALUE=1` switches them on again). With the stick plugged in, the next restart or re-plug switches them on again. |
 | `APPLY_MATERIAL_Z_OFFSET MATERIAL=PETG BED_TYPE="High Temp Plate"` | Shows and applies the Z-offset for that combination (only outside a print). |
-| `K2_STATUS` | Shows the installed version (`dev` = copied from the repository), whether the overrides are active, the cached meshes with how many prints used them, and the last 10 mesh checks. In Fluidd/Mainsail also as a popup; `K2_STATUS POPUP=0` writes to the console only. |
+| `K2_STATUS` | Shows the installed version (`dev` = copied from the repository), whether the overrides are active, the cached meshes with how many prints used them, the last 10 mesh checks, the `K2_TUNE` results and a settings file that was not applied. In Fluidd/Mainsail also as a popup; `K2_STATUS POPUP=0` writes to the console only. |
 | `K2_STATUS MATERIAL=PETG BED_TYPE="High Temp Plate" BED_TEMP=70` | The same, plus every setting as it resolves for that combination (outside a print). |
 | `K2_CLEAR_MESH_CACHE` | Deletes all cached meshes (never the `default` profile). |
 | `K2_CLEAR_MESH_CACHE FILTER=70c` | Deletes only the cached meshes whose name contains `70c`. |
 | `K2_TUNE BED_TEMP=70` | Measures how *your* bed behaves at that temperature and suggests settings for it (see [Tuning the settings for your printer](tuning.md#tuning-the-settings-for-your-printer)). |
-| `K2_TUNE_STOP` | Cancels a running `K2_TUNE` (not during its final mesh). |
+| `K2_TUNE_STOP` | Cancels a running `K2_TUNE` (not during its final part, about 15 minutes of mesh, checks and homing). |
 | `K2_FILAMENT_Z_OFFSET Z=0.045` | Sets this print's Z-offset, keeping a fresh mesh's drift correction (meant for the filament profile's start G-code, see [Per-filament Z-offset](configuration.md#per-filament-z-offset)). |
 | `K2_SCREWS_TILT` | Tells you how far to turn each bed leveling screw (see [Leveling the bed screws](tuning.md#leveling-the-bed-screws)). |

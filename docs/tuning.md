@@ -15,8 +15,8 @@ temperature, so the result would never be used.
    bed (above 35 °C) is refused; `FORCE=1` skips that check, but the suggestions
    get less reliable.
 2. It moves on its own for about an hour, with the nozzle off: keep the door
-   closed and your hands out. `K2_TUNE_STOP` cancels it, except during the final
-   mesh.
+   closed and your hands out. `K2_TUNE_STOP` cancels it, but not during the final
+   part (steps 4 and 5, about 15 minutes).
 3. It homes, probes the bed middle 10 times (probe noise), heats the bed and
    probes the middle every minute (the corners every 5 minutes) until the bed
    stops moving, at most `MAX_MINUTES=` (default 45).
@@ -93,7 +93,8 @@ button. Turn the screws and measure again until every corner says `ok`.
   handle it only because each corner sits on its own spring.
 
 These settings use the
-[advanced notation](configuration.md#advanced-notation):
+[advanced notation](configuration.md#advanced-notation). The defaults below are those of the latest release. The ones that apply to your
+printer are in `00_defaults.cfg` on your stick.
 
 | Setting | Default | Meaning |
 |---|---|---|

@@ -53,6 +53,9 @@ printer's `custom/00_user_config.cfg` holds a translation into the
 
 ## Settings
 
+The defaults below are those of the latest release. The ones that apply to your
+printer are in `00_defaults.cfg` on your stick.
+
 | Setting | Default | Meaning |
 |---|---|---|
 | `z_offset` | `0` | Z-offset in mm, applied at the end of the start sequence. Larger = nozzle farther from the bed. |
