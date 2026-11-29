@@ -19,8 +19,9 @@
 ## Numbers use a dot (0.05). Then plug the stick in again. A file with a
 ## mistake is not applied; the console and K2_STATUS say where it is.
 ##
-## This notation needs the stick installation. Installed by hand, or for the
-## bed screw settings: see 00_user_config.advanced.example.
+## This simple notation only works if the bootstrap applies the file (stick
+## plugged in or bootstrap.sh). If you put it onto the printer yourself, or for
+## the bed screw settings: see 00_user_config.advanced.example.
 ## ==========================================================================
 
 # [k2_settings default]

@@ -31,7 +31,7 @@ from the download to the first print.
 | Page | What's in it |
 |---|---|
 | [Quick start](docs/quick-start.md) | installation from a USB stick, slicer setup, first settings |
-| [Configuration](docs/configuration.md) | every setting, per print and per filament, the advanced notation |
+| [Configuration](docs/configuration.md) | simple and advanced notation, every setting, per print and per filament |
 | [Tuning and leveling](docs/tuning.md) | `K2_TUNE`, leveling the bed screws |
 | [Console commands](docs/commands.md) | all commands at a glance |
 | [How it works](docs/how-it-works.md) | print start, heat soak, mesh cache, console messages |

@@ -15,8 +15,8 @@ feedback is welcome.
    `k2-overrides` folder. The `scripts` folder isn't needed. To change
    settings, also upload `00_user_config.advanced.example` and rename it to
    `00_user_config.cfg`; it explains every setting. Without it, the defaults
-   apply. The `[k2_settings ...]` headings don't work here: Klipper doesn't know
-   them and would not start.
+   apply. The simple notation (`[k2_settings ...]` headings) doesn't work here:
+   Klipper doesn't know them and would not start.
 3. **Rename six stock macros.** Download `gcode_macro.cfg` once as a backup,
    then open it and change only these six section headers:
 

@@ -5,13 +5,21 @@ what you want to change, everything else keeps the value from `00_defaults.cfg`.
 The bootstrap creates the file if it is missing, and a new version never
 overwrites it.
 
-On this page: [writing settings](#headings-stick-installation) ·
+On this page: [simple notation](#simple-notation) ·
 [all settings](#settings) · [applying changes](#changing-settings-later) ·
 [per print](#per-print-overrides) · [per filament](#per-filament-z-offset) ·
 [advanced notation](#advanced-notation) ·
 [other Klipper settings](#other-klipper-settings)
 
-## Headings (stick installation)
+## Simple notation
+
+Plain `name: value` lines under a heading that says what they apply to.
+
+> **Only works if the bootstrap applies your changes**, i.e. by plugging in the
+> stick or running `bootstrap.sh`. If you put the file onto the printer yourself
+> ([manual installation](manual-installation.md), Fluidd or Mainsail), use the
+> [advanced notation](#advanced-notation): Klipper doesn't know these headings and
+> would not start.
 
 ```
 [k2_settings default]
@@ -222,7 +230,8 @@ to 0.1 mm difference between left and right):
 retry_tolerance: 0.05
 ```
 
-With headings it can go anywhere between them; in the advanced notation, after the
+In the simple notation it can go anywhere between the headings; in the advanced
+notation, after the
 `gcode:` line. Not below about 0.04: the probe scatters by about ±0.02 mm, and
 after 10 failed retries `Z_TILT_ADJUST` stops with an error, and G29 or the print
 start with it.

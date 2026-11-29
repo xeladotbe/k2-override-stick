@@ -4,7 +4,7 @@
 # the stick. Save this file as 00_user_config.cfg next to the other .cfg files,
 # then uncomment and adjust what you need.
 #
-# With the stick there is also a simpler notation, [k2_settings PETG] headings
+# With the stick there is also the simple notation, [k2_settings PETG] headings
 # (00_user_config.cfg.example). Both may be used in one file, but not for the
 # same setting of the same material and plate.
 #

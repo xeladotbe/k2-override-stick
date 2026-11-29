@@ -10,9 +10,8 @@ stick instead. From the stick, `bootstrap.sh` sets the printer up:
    is plugged in or removed, the other runs at every boot,
 2. copies the `.cfg` files into the printer's config (`printer_data/config/custom/`)
    and adds one line to `printer.cfg`: `[include custom/k2_overrides.cfg]`,
-   which includes the rest. Your settings file is checked and
-   [headings](configuration.md#headings-stick-installation) are translated on
-   the way,
+   which includes the rest. Your settings file is checked on the way, and the
+   [simple notation](configuration.md#simple-notation) is translated,
 3. renames the stock macros it extends (e.g. `START_PRINT` becomes
    `START_PRINT_STOCK`; a backup of the original `gcode_macro.cfg` is kept),
 4. sets Creality's `forced_leveling` in `printer.cfg` to `false` if it is on
