@@ -92,8 +92,18 @@ button. Turn the screws and measure again until every corner says `ok`.
 - A twisted bed carrier can't be fixed by moving the plate as a whole; the screws
   handle it only because each corner sits on its own spring.
 
-These settings use the
-[advanced notation](configuration.md#advanced-notation). The defaults below are those of the latest release. The ones that apply to your
+These settings have no heading in the simple notation, they use the
+[advanced notation](configuration.md#advanced-notation). Both can be in one file:
+
+```
+[k2_settings PETG]
+soak_minutes: 21
+
+[gcode_macro USER_CONFIG]
+variable_screw_pitch: [0.5, 0.7, 0.5, 0.5]
+```
+
+The defaults below are those of the latest release. The ones that apply to your
 printer are in `00_defaults.cfg` on your stick.
 
 | Setting | Default | Meaning |

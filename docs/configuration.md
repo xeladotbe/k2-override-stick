@@ -52,6 +52,9 @@ z_offset: 0.02
   names** are written exactly as the slicer shows them, case included.
 - **Values** are plain numbers with a dot. `tune_profile` is `off`, `good` or
   `best` and only possible under `[k2_settings default]`.
+- **Bed screw settings** (`screw_*`) have no heading. Add them to the same file in
+  the advanced notation, see
+  [Leveling the bed screws](tuning.md#leveling-the-bed-screws).
 
 A file with a mistake is not applied: the previous settings stay (without any,
 the defaults apply), and the console and `K2_STATUS` say where it is. The

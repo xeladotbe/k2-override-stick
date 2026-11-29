@@ -20,8 +20,8 @@
 ## mistake is not applied; the console and K2_STATUS say where it is.
 ##
 ## This simple notation only works if the bootstrap applies the file (stick
-## plugged in or bootstrap.sh). If you put it onto the printer yourself, or for
-## the bed screw settings: see 00_user_config.advanced.example.
+## plugged in or bootstrap.sh). If you put it onto the printer yourself, see
+## 00_user_config.advanced.example.
 ## ==========================================================================
 
 # [k2_settings default]
@@ -45,6 +45,13 @@
 
 # [k2_settings PETG on Textured PEI Plate]
 # z_offset: 0.02
+
+## Bed screws (K2_SCREWS_TILT, only for beds with adjustable corners): there is
+## no heading for them. Write them like this, in the same file, and remove the
+## "# " from both lines. All screw_* settings: 00_user_config.advanced.example.
+## The list is [back left, back right, front left, front right], mm per turn.
+# [gcode_macro USER_CONFIG]
+# variable_screw_pitch: [0.5, 0.7, 0.5, 0.5]
 
 ## ==========================================================================
 ## All settings you can use under a heading
