@@ -552,7 +552,9 @@ themselves because a macro's own render can't see a reset it triggers (2026-11-1
 `USER_CONFIG` failed to encode: Fluidd lost temperatures, macros and limits
 (seen on a user's printer, 2026-11-29). `user_config.py` therefore parses the
 file like Klipper's `configfile.py` and requires every `variable_` value to
-survive `json.dumps` too. It checks syntax and data types, not whether a value
+survive `json.dumps` too. A UTF-8 byte order mark is dropped from what gets
+installed, UTF-16 is rejected, and the answer is written as bytes: a crash
+while printing it counted as "not checked" and installed the broken file. It checks syntax and data types, not whether a value
 makes sense (`_K2_PLAN` reports that).
 
 **`[k2_settings ...]` headings** (2026-11-29) are the second notation, without
