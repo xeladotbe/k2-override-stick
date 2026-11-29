@@ -158,6 +158,7 @@ bootstrap if you didn't create it yourself):
     │   ├── teardown.sh
     │   ├── uninstall.sh
     │   ├── common.sh
+    │   ├── check_config.py     ← the bootstrap's check of your settings file
     │   └── printer/            ← trigger scripts, installed on the printer by bootstrap.sh
     ├── 00_defaults.cfg         ← all settings with their defaults, don't edit
     ├── 00_state.cfg
@@ -324,12 +325,18 @@ gcode:
 
 The file isn't part of the download, so a new version never overwrites it.
 
+Numbers use a dot, text goes in quotes. The bootstrap checks the file and
+doesn't apply one it can't read, e.g. with a missing comma or with
+`{'best'}` instead of `'best'`: the previous settings stay (without any, the
+defaults apply), and the console and `K2_STATUS` name the setting. The manual
+installation has no such check.
+
 A setting you list replaces its default **completely**: with
 `variable_soak_minutes: {'PETG': 8}` every other material gets no soak, since
 the `'default': 5` is gone as well. Copy the whole setting from
 `00_defaults.cfg` and change what you need.
 
-Each setting can be
+Unless the [table](#settings) says otherwise, each setting can be
 
 - **one number for everything:**
 
@@ -421,8 +428,8 @@ at that temperature, so the result would never be used.
    sets: **good** (shorter soak, the cache is used more often) and **best**
    (the bed has fully settled, strictest checks, more re-measuring).
 
-You don't have to copy anything: set `tune_profile` to `'good'` or `'best'` in
-`00_user_config.cfg` and every print at a tuned bed temperature uses those
+You don't have to copy anything: set `variable_tune_profile: 'good'` or `'best'`
+in `00_user_config.cfg` and every print at a tuned bed temperature uses those
 values; the `Plan:` line says so. The soak is the exception: `soak_minutes`
 stays the maximum, so a long suggested soak never surprises you. If you want
 it, raise `soak_minutes` (per material or plate). Run `K2_TUNE` once for each bed temperature
@@ -682,6 +689,8 @@ ssh root@<printer-ip> "logread | grep k2-overrides"
 | `Unknown command ..._STOCK` | A stock macro wasn't renamed, e.g. a firmware update restored Creality's `gcode_macro.cfg`. Stick installation: run `ssh root@<printer-ip> "rm /mnt/UDISK/.k2-overrides/version"` and the bootstrap again. Manual installation: redo [step 3](#manual-installation-without-stick-or-ssh). |
 | Z-offset or soak ignore the material/plate | Does the `Plan:` line show your material and plate? If not, check the [slicer setup](#slicer-setup). Plate names must match exactly, including upper/lower case. |
 | A setting shows `0` unexpectedly | Your `00_user_config.cfg` lists the setting without a `'default'` (it replaces the default completely), or an outer `'default'` per plate lacks its own `'default'`. See [Configuration](#configuration). |
+| `00_user_config.cfg on the stick was not applied` | The named setting isn't written correctly (quotes, commas, braces, indentation; see [Configuration](#configuration)). The log has the full line. Fix it on the stick and plug it in again. |
+| Fluidd shows no temperatures, macros or limits | A setting with an invalid value, e.g. `variable_tune_profile: {'best'}` instead of `'best'`, got onto the printer (manual installation, or an older version of the stick). Fix it and restart Klipper (stick installation: plug the stick in again). |
 | `ERROR: ...` lines at the print start | A `K2_` parameter or `MATERIAL`/`BED_TYPE` value was rejected; the line says why. |
 | A full mesh before every print, even with "Print Calibration" off | Check `printer.cfg` → `[virtual_sdcard]` → `forced_leveling`: it must be `false` (the `Plan:` line and `K2_STATUS` warn when it's on). The stick installation sets it on every boot; a manual installation has to, see [step 6](#manual-installation-without-stick-or-ssh). Also check the slicer's start G-code: a profile made for another firmware may call `BED_MESH_CALIBRATE` itself. |
 | Something behaves oddly after a firmware update | Stick installation: run `sh /mnt/UDISK/.k2-overrides/source/scripts/uninstall.sh`, then the bootstrap again ([installation step 2](#2-plug-it-in-and-run-the-bootstrap-once)); that rebuilds everything from scratch. |

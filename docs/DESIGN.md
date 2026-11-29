@@ -21,6 +21,7 @@ k2-override-stick/
 │   │   ├── teardown.sh           # switches the overrides off (cached on the printer)
 │   │   ├── uninstall.sh          # undoes everything bootstrap.sh did, mesh cache included (manual)
 │   │   ├── common.sh             # Moonraker HTTP helpers over nc (no curl/wget on the printer)
+│   │   ├── check_config.py       # bootstrap's check of 00_user_config.cfg, run by Klipper's Python
 │   │   └── printer/              # installed onto the printer by bootstrap.sh
 │   │       ├── hotplug.sh        # → /etc/hotplug.d/block/95-k2-overrides
 │   │       └── init.sh           # → /etc/init.d/k2-overrides (procd rc.common, START=99)
@@ -124,6 +125,19 @@ or `teardown.sh` (no stick).
    Klipper reads the matches sorted, so `00_user_config_old.cfg` (`_` sorts
    after `.`) quietly won over the real settings; and a name with a space,
    which the word-split manifest loop below could never retire (2026-11-13).
+
+   `00_user_config.cfg` is checked first (`check_config.py`, run by the
+   `python_path` from `/printer/info`): it must parse like Klipper's config
+   files, and every `variable_` value must `literal_eval` and survive
+   `json.dumps`. Klipper only does the former, so `{'best'}` (a set) loaded
+   fine and then every status reply holding `USER_CONFIG` failed to encode:
+   Fluidd lost temperatures, macros and limits (seen on a user's printer,
+   2026-11-29). A broken file isn't copied; the installed copy stays if it
+   passes, else it is removed and the defaults apply. After step 11,
+   `_K2_USER_CONFIG_CHECK` shows the rejection in the console and keeps it for
+   `K2_STATUS` (or clears it). Fail open: no Python, or any exit code other
+   than 0 and 3, installs the file unchecked. The check sees only syntax and
+   data types, not whether a value makes sense; `_K2_PLAN` reports that.
 8. Removes retired files: a manifest (`.k2-overrides/installed.list`) lists
    what bootstrap installed; a file in it that is no longer one of ours (gone
    from the stick, or now ignored as above) loses its copy and its include.
