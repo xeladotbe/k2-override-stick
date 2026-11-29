@@ -21,14 +21,15 @@ k2-override-stick/
 │   │   ├── teardown.sh           # switches the overrides off (cached on the printer)
 │   │   ├── uninstall.sh          # undoes everything bootstrap.sh did, mesh cache included (manual)
 │   │   ├── common.sh             # Moonraker HTTP helpers over nc (no curl/wget on the printer)
-│   │   ├── check_config.py       # bootstrap's check of 00_user_config.cfg, run by Klipper's Python
+│   │   ├── user_config.py        # checks and translates 00_user_config.cfg, run by Klipper's Python
 │   │   └── printer/              # installed onto the printer by bootstrap.sh
 │   │       ├── hotplug.sh        # → /etc/hotplug.d/block/95-k2-overrides
 │   │       └── init.sh           # → /etc/init.d/k2-overrides (procd rc.common, START=99)
 │   ├── 00_defaults.cfg           # USER_CONFIG with every setting's default
 │   ├── 00_state.cfg              # save_variables, SET_OVERRIDE_ACTIVE, per-print state _K2 + helpers
 │   ├── 00_user_config.cfg        # the user's USER_CONFIG overrides (not in git, created by bootstrap.sh)
-│   ├── 00_user_config.cfg.example  # all settings and notations as one comment; template for the above
+│   ├── 00_user_config.cfg.example  # template for the above: [k2_settings] headings
+│   ├── 00_user_config.advanced.example  # all settings in the variable_ notation, as comments
 │   ├── 00_version.cfg            # _K2_VERSION: 'dev', the release workflow writes "<tag> (<commit>)" into the zip
 │   ├── 10_print_plan.cfg         # _K2_PLAN
 │   ├── 20_bed_mesh.cfg           # BED_MESH_CALIBRATE / BED_MESH_CALIBRATE_START_PRINT hooks, K2_CLEAR_MESH_CACHE
@@ -126,18 +127,15 @@ or `teardown.sh` (no stick).
    after `.`) quietly won over the real settings; and a name with a space,
    which the word-split manifest loop below could never retire (2026-11-13).
 
-   `00_user_config.cfg` is checked first (`check_config.py`, run by the
-   `python_path` from `/printer/info`): it must parse like Klipper's config
-   files, and every `variable_` value must `literal_eval` and survive
-   `json.dumps`. Klipper only does the former, so `{'best'}` (a set) loaded
-   fine and then every status reply holding `USER_CONFIG` failed to encode:
-   Fluidd lost temperatures, macros and limits (seen on a user's printer,
-   2026-11-29). A broken file isn't copied; the installed copy stays if it
-   passes, else it is removed and the defaults apply. After step 11,
+   `00_user_config.cfg` is the one file not copied as it is:
+   `user_config.py`, run by the `python_path` from `/printer/info`, checks it
+   and writes what goes into `custom/` (see Settings resolution). A rejected
+   file isn't installed; the installed copy stays if Klipper can read it, else
+   it is removed and the defaults apply. After step 11,
    `_K2_USER_CONFIG_CHECK` shows the rejection in the console and keeps it for
-   `K2_STATUS` (or clears it). Fail open: no Python, or any exit code other
-   than 0 and 3, installs the file unchecked. The check sees only syntax and
-   data types, not whether a value makes sense; `_K2_PLAN` reports that.
+   `K2_STATUS` (or clears it). Without a working Python (no interpreter, or any
+   exit code other than 0 and 3) a file is installed unchecked, unless it has
+   `[k2_settings]` headings, which would stop Klipper.
 8. Removes retired files: a manifest (`.k2-overrides/installed.list`) lists
    what bootstrap installed; a file in it that is no longer one of ours (gone
    from the stick, or now ignored as above) loses its copy and its include.
@@ -548,6 +546,32 @@ instead of refusing: one warning, then `_K2_RESET`. They test the condition
 themselves because a macro's own render can't see a reset it triggers (2026-11-13).
 
 ## Settings resolution
+
+**The user file.** Klipper only `literal_eval`s a `variable_` value, so
+`{'best'}` (a set) loaded fine and then every status reply holding
+`USER_CONFIG` failed to encode: Fluidd lost temperatures, macros and limits
+(seen on a user's printer, 2026-11-29). `user_config.py` therefore parses the
+file like Klipper's `configfile.py` and requires every `variable_` value to
+survive `json.dumps` too. It checks syntax and data types, not whether a value
+makes sense (`_K2_PLAN` reports that).
+
+**`[k2_settings ...]` headings** (2026-11-29) are the second notation, without
+braces and quotes: `[k2_settings <material|default>[ on <plate>]]` with
+`name: number` lines. Klipper can't read them, so they exist only on the stick
+and need the bootstrap (no manual installation). A Klipper Python module that
+reads such sections was rejected: a firmware update can remove it, and a
+missing module stops Klipper. The bootstrap translates them into
+`USER_CONFIG` maps, appended as variables, so the macros know only one
+notation. Precedence per setting: material on plate > material > default on
+plate > default > `00_defaults.cfg`; every user value beats every shipped one,
+so `soak_minutes` under `default` also replaces the shipped ABS value. A
+setting that is also a `variable_` in the same file is merged slot by slot
+(the shipped default drops out, as for any `variable_`); the same slot twice is
+an error. The map is written out in full (every material and plate named), since
+`_K2_PLAN`'s fallbacks differ from the precedence for partial dicts (below).
+`custom/00_user_config.cfg` is regenerated from the parsed file when it has
+headings (comments are lost there), else copied byte for byte. The list of
+per-material settings in `user_config.py` must match `_K2_PLAN`'s `names`.
 
 `USER_CONFIG` is defined twice: `00_defaults.cfg` with every setting, then
 the user's `00_user_config.cfg`. Klipper merges same-named sections key by key

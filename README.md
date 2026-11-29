@@ -158,12 +158,13 @@ bootstrap if you didn't create it yourself):
     │   ├── teardown.sh
     │   ├── uninstall.sh
     │   ├── common.sh
-    │   ├── check_config.py     ← the bootstrap's check of your settings file
+    │   ├── user_config.py      ← checks and translates your settings file
     │   └── printer/            ← trigger scripts, installed on the printer by bootstrap.sh
     ├── 00_defaults.cfg         ← all settings with their defaults, don't edit
     ├── 00_state.cfg
     ├── 00_user_config.cfg      ← your settings
-    ├── 00_user_config.cfg.example  ← every setting explained, template for the above
+    ├── 00_user_config.cfg.example  ← template for the above
+    ├── 00_user_config.advanced.example  ← every setting explained, advanced notation
     ├── 00_version.cfg          ← the release, shown by K2_STATUS
     ├── 10_print_plan.cfg
     ├── 20_bed_mesh.cfg
@@ -212,9 +213,10 @@ feedback is welcome.
 2. **Upload the files.** In Fluidd/Mainsail open the configuration files, create
    a folder `custom` and upload into it every `.cfg` file from the
    `k2-overrides` folder. The `scripts` folder isn't needed. To change
-   settings, also upload `00_user_config.cfg.example` and rename it to
+   settings, also upload `00_user_config.advanced.example` and rename it to
    `00_user_config.cfg`; it explains every setting. Without it, the defaults
-   apply.
+   apply. The `[k2_settings ...]` headings don't work here: Klipper doesn't know
+   them and would not start.
 3. **Rename six stock macros.** Download `gcode_macro.cfg` once as a backup,
    then open it and change only these six section headers:
 
@@ -302,13 +304,70 @@ off to use the mesh cache.
 Your settings go into `k2-overrides/00_user_config.cfg` on the stick. List only
 what you want to change, everything else keeps its default from
 `00_defaults.cfg`. The bootstrap creates the file from
-`00_user_config.cfg.example` if it is missing; that file explains every
-setting and how to write it.
+`00_user_config.cfg.example` if it is missing.
 
-Keep backups of it under a name that doesn't end in `.cfg`, e.g.
+There are two ways to write it:
+
+- [**Headings**](#headings-stick-installation) like `[k2_settings PETG]`: plain
+  `name: value` lines. Stick installation only.
+- [**Advanced notation**](#advanced-notation): Klipper's own `variable_` maps.
+  Works with and without the stick, and is the only way for the `screw_*`
+  settings. `00_user_config.advanced.example` explains every setting in it.
+
+An existing `00_user_config.cfg` keeps working as it is. Both notations may be
+used in one file, but not for the same setting of the same material and plate.
+
+The bootstrap checks the file and doesn't apply one with a mistake: the previous
+settings stay (without any, the defaults apply), and the console and `K2_STATUS`
+say where it is. A manual installation has no such check.
+
+Keep backups of the file under a name that doesn't end in `.cfg`, e.g.
 `00_user_config_old.txt`. A second `.cfg` whose name starts with
 `00_user_config` is read after the real one and its values would win, so the
-bootstrap ignores it and says so in the log.
+bootstrap ignores it and says so in the log. `00_user_config.cfg` isn't part of
+the download, so a new version never overwrites it.
+
+### Headings (stick installation)
+
+```
+[k2_settings default]
+tune_profile: good
+soak_minutes: 10
+
+[k2_settings default on High Temp Plate]
+z_offset: 0.045
+
+[k2_settings PETG]
+soak_minutes: 15
+
+[k2_settings PETG on Textured PEI Plate]
+z_offset: 0.02
+```
+
+| Heading | Applies to |
+|---|---|
+| `[k2_settings default]` | every print |
+| `[k2_settings default on <plate>]` | every print on this plate |
+| `[k2_settings <material>]` | every print with this material |
+| `[k2_settings <material> on <plate>]` | this material on this plate |
+
+The more specific heading wins: material on plate, then material, then
+`default` on plate, then `default`. What you don't set keeps the value from
+`00_defaults.cfg`. A setting under `[k2_settings default]` (without a plate)
+replaces the shipped one for every material: with `soak_minutes: 8` there, ABS
+gets 8 as well, unless you give ABS its own heading.
+
+The material is your slicer's filament type (upper or lower case). Write plate
+names exactly as the slicer calls them, upper and lower case included. Values
+are plain numbers with a dot; `tune_profile` is `off`, `good` or `best` and only
+possible under `[k2_settings default]`. The names are those of the
+[table](#settings).
+
+The bootstrap translates the headings into the advanced notation.
+`custom/00_user_config.cfg` on the printer holds the translation, `K2_STATUS`
+with `MATERIAL=` and `BED_TYPE=` shows what applies to a print.
+
+### Advanced notation
 
 To write it yourself, start it with the section header and end it with an empty
 `gcode:`:
@@ -323,15 +382,9 @@ variable_z_offset: {
 gcode:
 ```
 
-The file isn't part of the download, so a new version never overwrites it.
+Numbers use a dot, text goes in quotes (`'best'`, not `{'best'}`).
 
-Numbers use a dot, text goes in quotes. The bootstrap checks the file and
-doesn't apply one it can't read, e.g. with a missing comma or with
-`{'best'}` instead of `'best'`: the previous settings stay (without any, the
-defaults apply), and the console and `K2_STATUS` name the setting. The manual
-installation has no such check.
-
-A setting you list replaces its default **completely**: with
+A setting you list here replaces its default **completely**: with
 `variable_soak_minutes: {'PETG': 8}` every other material gets no soak, since
 the `'default': 5` is gone as well. Copy the whole setting from
 `00_defaults.cfg` and change what you need.
@@ -428,9 +481,9 @@ at that temperature, so the result would never be used.
    sets: **good** (shorter soak, the cache is used more often) and **best**
    (the bed has fully settled, strictest checks, more re-measuring).
 
-You don't have to copy anything: set `variable_tune_profile: 'good'` or `'best'`
-in `00_user_config.cfg` and every print at a tuned bed temperature uses those
-values; the `Plan:` line says so. The soak is the exception: `soak_minutes`
+You don't have to copy anything: set `tune_profile` to `good` or `best`
+(see [Configuration](#configuration)) and every print at a tuned bed temperature
+uses those values; the `Plan:` line says so. The soak is the exception: `soak_minutes`
 stays the maximum, so a long suggested soak never surprises you. If you want
 it, raise `soak_minutes` (per material or plate). Run `K2_TUNE` once for each bed temperature
 you print at. Prints at other temperatures keep the normal settings, and
@@ -468,8 +521,8 @@ change after the print.
   ```
 
 With a stick installation, don't edit `custom/00_user_config.cfg` in Fluidd or in the printer's config
-folder: that is only a copy, and the next bootstrap overwrites it with the one
-from the stick. To try a value for a single print, use a
+folder: that is only a copy (with headings, a translated one), and the next
+bootstrap overwrites it with the one from the stick. To try a value for a single print, use a
 [per-print override](#per-print-overrides) instead.
 
 ### Other Klipper settings
@@ -484,7 +537,8 @@ accepts up to 0.1 mm difference between left and right):
 retry_tolerance: 0.05
 ```
 
-Put it after the `gcode:` line of `[gcode_macro USER_CONFIG]`. Not below about
+In the advanced notation, put it after the `gcode:` line of
+`[gcode_macro USER_CONFIG]`; with headings, anywhere between them. Not below about
 0.04: the probe scatters by about ±0.02 mm, and after 10 failed retries
 `Z_TILT_ADJUST` stops with an error, and G29 or the print start with it.
 
@@ -688,8 +742,8 @@ ssh root@<printer-ip> "logread | grep k2-overrides"
 | Klipper shows an error after plugging in | The log shows `Klipper not ready after restart: ...` with the reason; `klippy.log` (Fluidd → logs) has the details. To get back to stock quickly, see [Uninstalling](#uninstalling). |
 | `Unknown command ..._STOCK` | A stock macro wasn't renamed, e.g. a firmware update restored Creality's `gcode_macro.cfg`. Stick installation: run `ssh root@<printer-ip> "rm /mnt/UDISK/.k2-overrides/version"` and the bootstrap again. Manual installation: redo [step 3](#manual-installation-without-stick-or-ssh). |
 | Z-offset or soak ignore the material/plate | Does the `Plan:` line show your material and plate? If not, check the [slicer setup](#slicer-setup). Plate names must match exactly, including upper/lower case. |
-| A setting shows `0` unexpectedly | Your `00_user_config.cfg` lists the setting without a `'default'` (it replaces the default completely), or an outer `'default'` per plate lacks its own `'default'`. See [Configuration](#configuration). |
-| `00_user_config.cfg on the stick was not applied` | The named setting isn't written correctly (quotes, commas, braces, indentation; see [Configuration](#configuration)). The log has the full line. Fix it on the stick and plug it in again. |
+| A setting shows `0` unexpectedly | In the advanced notation, your `00_user_config.cfg` lists the setting without a `'default'` (it replaces the default completely), or an outer `'default'` per plate lacks its own `'default'`. See [Configuration](#configuration). |
+| `00_user_config.cfg on the stick was not applied` | The named setting or heading isn't written correctly (see [Configuration](#configuration): spelling, `on` before the plate, a dot in numbers; advanced notation: quotes, commas, braces, indentation). The log says what is wrong. Fix it on the stick and plug it in again. |
 | Fluidd shows no temperatures, macros or limits | A setting with an invalid value, e.g. `variable_tune_profile: {'best'}` instead of `'best'`, got onto the printer (manual installation, or an older version of the stick). Fix it and restart Klipper (stick installation: plug the stick in again). |
 | `ERROR: ...` lines at the print start | A `K2_` parameter or `MATERIAL`/`BED_TYPE` value was rejected; the line says why. |
 | A full mesh before every print, even with "Print Calibration" off | Check `printer.cfg` → `[virtual_sdcard]` → `forced_leveling`: it must be `false` (the `Plan:` line and `K2_STATUS` warn when it's on). The stick installation sets it on every boot; a manual installation has to, see [step 6](#manual-installation-without-stick-or-ssh). Also check the slicer's start G-code: a profile made for another firmware may call `BED_MESH_CALIBRATE` itself. |

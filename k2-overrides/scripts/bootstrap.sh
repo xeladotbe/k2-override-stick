@@ -290,54 +290,71 @@ is_current_cfg() {
     return 1
 }
 
-# A typo in the user config can stop Klipper, or blank out Fluidd while Klipper
-# runs. Such a file isn't installed (check_config.py, run by Klipper's Python);
-# without a Python to ask, it is installed unchecked.
+# The user config is not copied as it is: a typo in it can stop Klipper, or blank
+# out Fluidd while Klipper runs, and its [k2_settings ...] sections are not
+# Klipper's. user_config.py (run by Klipper's Python) checks and translates it.
+USER_CFG="00_user_config.cfg"
+SYNC_CFGS=$(echo "$CURRENT_CFGS" | grep -vx "$USER_CFG" || true)
+
+if echo "$SYNC_CFGS" | sync_cfg_files "$STICK_ROOT" "$CUSTOM_DIR" "Copied"; then
+    CHANGED=1
+fi
+
 KLIPPER_PYTHON=$(http_get "/printer/info" | grep -o '"python_path": *"[^"]*"' | head -1 | sed 's/.*: *"//; s/"$//')
 if [ ! -x "$KLIPPER_PYTHON" ]; then
     KLIPPER_PYTHON=$(command -v python3 || command -v python || true)
 fi
 
-# 0 = broken (CHECK_OUTPUT: the setting, then the reason), 1 = fine, missing or unchecked.
-user_cfg_broken() {
-    [ -f "$1" ] || return 1
+# check_user_cfg <file> [<out>]: 0 = fine (and <out> written), 1 = don't use it
+# (CHECK_OUTPUT: where, then why). Without a working Python a file is used as it
+# is, unless it has [k2_settings] sections, which Klipper can't read.
+check_user_cfg() {
     rc=0
-    CHECK_OUTPUT=$("$KLIPPER_PYTHON" -I "$SCRIPT_DIR/check_config.py" "$1" 2>/dev/null) || rc=$?
+    CHECK_OUTPUT=$("$KLIPPER_PYTHON" -I "$SCRIPT_DIR/user_config.py" "$1" "$STICK_ROOT/00_defaults.cfg" ${2:+"$2"} 2>/dev/null) || rc=$?
     case "$rc" in
-        0) return 1 ;;
-        3) return 0 ;;
+        0) return 0 ;;
+        3) return 1 ;;
     esac
+    if grep -qi '^[[:space:]]*\[k2' "$1"; then
+        CHECK_OUTPUT="k2_settings
+[k2_settings] sections need Python on the printer, which failed (exit $rc)"
+        return 1
+    fi
     logger -t k2-overrides "WARNING: could not check $1 (exit $rc), using it unchecked"
-    return 1
+    if [ -n "$2" ]; then
+        cp "$1" "$2"
+    fi
+    return 0
 }
 
-USER_CFG="00_user_config.cfg"
-SYNC_CFGS="$CURRENT_CFGS"
 REJECTED=""
+GENERATED_DIR="$SCRIPT_DIR/generated"
+mkdir -p "$GENERATED_DIR"
 
-if user_cfg_broken "$STICK_ROOT/$USER_CFG"; then
-    REJECTED=$(echo "$CHECK_OUTPUT" | head -n 1)
-    reason=$(echo "$CHECK_OUTPUT" | tail -n +2)
-    SYNC_CFGS=$(echo "$CURRENT_CFGS" | grep -vx "$USER_CFG" || true)
-
-    # An older bootstrap may have installed the broken file already.
-    if user_cfg_broken "$CUSTOM_DIR/$USER_CFG"; then
-        rm -f "$CUSTOM_DIR/$USER_CFG"
-        CHANGED=1
-    fi
-    if [ -f "$CUSTOM_DIR/$USER_CFG" ]; then
-        fallback="the previous settings stay"
+if [ -f "$STICK_ROOT/$USER_CFG" ]; then
+    if check_user_cfg "$STICK_ROOT/$USER_CFG" "$GENERATED_DIR/$USER_CFG"; then
+        if echo "$USER_CFG" | sync_cfg_files "$GENERATED_DIR" "$CUSTOM_DIR" "Copied"; then
+            CHANGED=1
+        fi
     else
-        fallback="the defaults apply"
+        REJECTED=$(echo "$CHECK_OUTPUT" | head -n 1)
+        reason=$(echo "$CHECK_OUTPUT" | tail -n +2)
+
+        # An older bootstrap may have installed a broken file already.
+        if [ -f "$CUSTOM_DIR/$USER_CFG" ] && ! check_user_cfg "$CUSTOM_DIR/$USER_CFG"; then
+            rm -f "$CUSTOM_DIR/$USER_CFG"
+            CHANGED=1
+        fi
+        if [ -f "$CUSTOM_DIR/$USER_CFG" ]; then
+            fallback="the previous settings stay"
+        else
+            fallback="the defaults apply"
+        fi
+
+        msg="ERROR: $USER_CFG was not applied, $fallback. $reason. Fix it on the stick and plug it in again."
+        echo "$msg"
+        logger -t k2-overrides "$msg"
     fi
-
-    msg="ERROR: $USER_CFG was not applied, $fallback. $reason. Fix it on the stick and plug it in again."
-    echo "$msg"
-    logger -t k2-overrides "$msg"
-fi
-
-if echo "$SYNC_CFGS" | sync_cfg_files "$STICK_ROOT" "$CUSTOM_DIR" "Copied"; then
-    CHANGED=1
 fi
 
 # A .cfg that an earlier bootstrap installed but that is no longer one of ours
@@ -436,5 +453,5 @@ fi
 
 gcode_call "SET_OVERRIDE_ACTIVE VALUE=1"
 # Shows a rejected user config in the console and K2_STATUS; without REJECTED= it clears that.
-gcode_call "_K2_USER_CONFIG_CHECK${REJECTED:+ REJECTED=$REJECTED}"
+gcode_call "_K2_USER_CONFIG_CHECK${REJECTED:+ REJECTED='$REJECTED'}"
 logger -t k2-overrides "Overrides active"

@@ -1,0 +1,225 @@
+[gcode_macro USER_CONFIG]
+# ============================================================================
+# Your own settings, advanced notation: Klipper's own, works with and without
+# the stick. Save this file as 00_user_config.cfg next to the other .cfg files,
+# then uncomment and adjust what you need.
+#
+# With the stick there is also a simpler notation, [k2_settings PETG] headings
+# (00_user_config.cfg.example). Both may be used in one file, but not for the
+# same setting of the same material and plate.
+#
+# Only list what you want to change: everything else keeps its value from
+# 00_defaults.cfg. A setting you list replaces its default COMPLETELY, so when
+# you give it per material, keep a 'default' entry for all other materials.
+#
+# To use an example, remove the "# " (hash and one space) at the start of its
+# lines. The setting's name must then start at the very beginning of the line,
+# and every further line of it, the closing } included, must stay indented.
+# Numbers use a dot, text goes in quotes. The bootstrap doesn't apply a file
+# it can't read (console and K2_STATUS tell you which setting).
+#
+# ---------------------------------------------------------------------------
+# Three ways to write a setting
+# ---------------------------------------------------------------------------
+#
+# 1. One number for everything:
+#
+# variable_soak_minutes: 5
+#
+# 2. Per material. Material names in UPPER CASE, as the slicer's filament
+#    type; 'default' covers every other material:
+#
+# variable_soak_minutes: {
+#     'default': 5,
+#     'ABS': 10,
+#     'ASA': 10,
+#     }
+#
+# 3. Per material and build plate. Plate names exactly as the slicer calls
+#    them (upper/lower case matters). A plate that isn't listed uses the
+#    material's 'default', else the outer 'default':
+#
+# variable_z_offset: {
+#     'default': 0.05,
+#     'PETG': {'Textured PEI Plate': 0.02, 'default': 0.03},
+#     'PLA': {'High Temp Plate': 0.04, 'Textured PEI Plate': 0.06, 'default': 0.05},
+#     }
+#
+#    The outer 'default' can be per plate as well. Then give it its own
+#    'default', or plates it doesn't list get 0:
+#
+# variable_z_offset: {
+#     'default': {'High Temp Plate': 0.045, 'default': 0},
+#     'PETG': {'High Temp Plate': 0.007, 'default': 0},
+#     }
+#
+# ---------------------------------------------------------------------------
+# All settings, each with an example. Each works in all three ways above,
+# unless it says otherwise. The examples show how to write a value, they are
+# not recommendations for your printer.
+# The current default of every setting: 00_defaults.cfg (next to this file).
+# ---------------------------------------------------------------------------
+#
+# === z_offset ===
+#   Z-offset in mm, applied at the end of the start sequence.
+#   Larger = nozzle farther from the bed.
+#
+# variable_z_offset: {
+#     'default': 0.05,
+#     'PETG': 0.03,
+#     'PLA': {'High Temp Plate': 0.04, 'Textured PEI Plate': 0.06, 'default': 0.05},
+#     }
+#
+# === min_z_offset ===
+#   Lowest Z-offset ever applied: K2_FILAMENT_Z_OFFSET clamps to it, and
+#   the drift correction of a fresh mesh stops there.
+#
+# variable_min_z_offset: {
+#     'default': -0.05,
+#     'PETG': -0.02,
+#     }
+#
+# === soak_minutes ===
+#   Heat soak once the bed has reached its temperature. 0 = no soak.
+#   The print is paused meanwhile; cancel or resume works any time.
+#   Always the maximum: K2_TUNE and the dynamic soak can only shorten it.
+#
+# variable_soak_minutes: {
+#     'default': 10,
+#     'PETG': 15,
+#     'ABS': {'Textured PEI Plate': 20, 'default': 15},
+#     'ASA': 20,
+#     }
+#
+# === small_print_coverage_pct ===
+#   A print is "small" if its objects cover less than this % of the bed.
+#   0 = never small. Small prints skip the soak.
+#
+# variable_small_print_coverage_pct: {
+#     'default': 0,
+#     'PLA': 20,
+#     'PETG': 10,
+#     }
+#
+# === small_print_adaptive_mesh ===
+#   Small prints: 1 = probe only around the print (no cache),
+#   0 = use the cached full-bed mesh.
+#
+# variable_small_print_adaptive_mesh: {
+#     'default': 1,
+#     'PETG': 0,
+#     }
+#
+# === mesh_check_tolerance ===
+#   Before a cached mesh is used, a few of its points are probed. If they
+#   differ by more than this (mm) on average, or any single point by more
+#   than it, the bed is measured again. 0 = load without checking.
+#   A K2_TUNE result replaces it, unless 0 (see tune_profile).
+#
+# variable_mesh_check_tolerance: {
+#     'default': 0.025,
+#     'PLA': 0.035,
+#     }
+#
+# === mesh_max_uses ===
+#   Measure a cached mesh again after this many prints used it. 0 = never.
+#
+# variable_mesh_max_uses: {
+#     'default': 20,
+#     'ABS': 10,
+#     }
+#
+# === mesh_stable_tolerance ===
+#   A fresh mesh must read about 0 in the bed's middle (where Z was just
+#   homed), and the middle probed again after the mesh may differ by at most
+#   this. Otherwise the bed was still moving: the print uses that mesh, but
+#   it isn't cached. 0 = no check.
+#   A K2_TUNE result replaces it, unless 0 (see tune_profile).
+#
+# variable_mesh_stable_tolerance: {
+#     'default': 0.03,
+#     'ABS': 0.04,
+#     }
+#
+# === mesh_drift_correction ===
+#   Part of that measured movement put onto this print's Z-offset (the
+#   middle is probed first and printed last). 0.5 = half, 0 = off.
+#
+# variable_mesh_drift_correction: {
+#     'default': 0.5,
+#     'PETG': 0.3,
+#     }
+#
+# === soak_stable_mm_per_min ===
+#   Dynamic soak: > 0 probes the bed middle every minute and starts as soon
+#   as it rises at most this many mm/min (soak_minutes is then the maximum,
+#   and has to be above 7). Some beds look quiet at first and deform later;
+#   K2_TUNE checks yours. 0 = always the full soak_minutes.
+#   A K2_TUNE result replaces it (see tune_profile).
+#
+# variable_soak_stable_mm_per_min: {
+#     'default': 0,
+#     'PLA': 0.004,
+#     }
+#
+# === tune_profile ===
+#   'off', 'good' or 'best'. One value for all prints, not per material, and
+#   just the word in quotes, without brackets.
+#   'good' or 'best': the mesh_*_tolerance values and soak_stable_mm_per_min
+#   come from the K2_TUNE result for the print's bed temperature, its soak
+#   only if shorter than soak_minutes (no result: the values here, K2_STATUS
+#   lists the temperatures to run K2_TUNE for).
+#
+# variable_tune_profile: 'best'
+#
+# ---------------------------------------------------------------------------
+# Bed screws, for K2_SCREWS_TILT (README: "Leveling the bed screws"). These
+# are not per material or plate.
+# ---------------------------------------------------------------------------
+#
+# === screw_positions ===
+#   Probe point [X, Y] next to each leveling screw.
+#   {} = the corners of [bed_mesh].
+#
+# variable_screw_positions: {
+#     'front left': [20, 20],
+#     'front right': [330, 20],
+#     'back left': [20, 330],
+#     'back right': [330, 330],
+#     }
+#
+# === screw_pitch ===
+#   Thread pitch in mm per turn (M4 0.7, M3 0.5): one number for all screws,
+#   or a list [back left, back right, front left, front right] seen from the
+#   front. With your own screw names: {'name': 0.5, ...}.
+#
+# variable_screw_pitch: [0.5, 0.7, 0.5, 0.5]
+#
+# === screw_loosen_raises ===
+#   1 if loosening a screw raises its corner, 0 if tightening does.
+#
+# variable_screw_loosen_raises: 0
+#
+# === screw_tolerance ===
+#   How far (mm) a corner may be off to count as level.
+#
+# variable_screw_tolerance: 0.05
+#
+# For a single print, K2_<SETTING>=<number> on the slicer's START_PRINT line
+# wins over this file, e.g. K2_Z_OFFSET_PETG=0.02 (README: "Per-print overrides").
+# ============================================================================
+
+gcode:
+
+# ============================================================================
+# Other Klipper sections
+# ============================================================================
+# This file is included after Creality's printer.cfg, so a section here
+# overrides single options of the stock one. Example: Z_TILT_ADJUST (runs after
+# every Klipper restart and in G29) accepts up to 0.1 mm left/right difference
+# by default; a tighter value re-aligns more precisely. Not below ~0.04: the
+# probe scatters about +-0.02, and after 10 failed retries Z_TILT_ADJUST
+# aborts with an error (and with it G29 or the print start).
+#
+# [z_tilt]
+# retry_tolerance: 0.05
