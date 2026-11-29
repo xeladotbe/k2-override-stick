@@ -5,8 +5,9 @@ From the download to the first print. No stick or SSH? See
 
 ## What you need
 
-- Creality K2 Plus (tested with firmware V1.1.6.4 and V1.1.7.0); K2 Pro
-  reported working (V1.1.6.4)
+- Creality K2 Plus (V1.1.6.4, V1.1.7.0, V1.1.8.01) or K2 Pro (V1.1.6.4,
+  V1.1.8.3); the K2 is untested (see
+  [Known limitations](troubleshooting.md#known-limitations))
 - Root access via SSH: enable it in the printer's settings menu (Creality's
   default root password is `creality_2024`)
 - A USB stick formatted as FAT32 or exFAT (it can hold your print files too)

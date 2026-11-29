@@ -13,9 +13,10 @@ and the printer behaves like stock again.
 - **Tuned for your bed:** `K2_TUNE` measures how your bed behaves when it heats
   up and sets the soak and the mesh checks from that.
 
-> **Status: beta.** Developed and tested on a K2 Plus with firmware
-> **V1.1.6.4** and **V1.1.7.0**. A user reported it working on a **K2 Pro**
-> (V1.1.6.4). Other firmware versions or the K2 may work but are untested.
+> **Status: beta.** Developed and tested on a **K2 Plus** with firmware
+> **V1.1.6.4** and **V1.1.7.0**. Users report it working on the K2 Plus with
+> **V1.1.8.01** and on the **K2 Pro** with **V1.1.6.4** and **V1.1.8.3**. The K2
+> and other firmware versions may work but are untested.
 
 > **Use at your own risk.** This project changes the printer's Klipper
 > configuration and renames Creality's stock macros. It comes without any

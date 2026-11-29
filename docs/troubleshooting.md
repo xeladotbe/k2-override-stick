@@ -80,11 +80,11 @@ nothing anymore, even when plugged in. A factory reset removes everything as wel
 
 ## Known limitations
 
-- Only tested on the K2 Plus with firmware V1.1.6.4 and V1.1.7.0. A user reported
-  it working on a K2 Pro with V1.1.6.4. The K2 uses the same Klipper firmware
-  family and might work, but is untested; feedback is welcome. If the stock macros
-  differ, the bootstrap stops with a warning in the log and the printer stays
-  stock.
+- Developed and tested on the K2 Plus with firmware V1.1.6.4 and V1.1.7.0. Users
+  report it working on the K2 Plus with V1.1.8.01 and on the K2 Pro with V1.1.6.4
+  and V1.1.8.3. The K2 uses the same Klipper firmware family and might work, but
+  is untested; feedback is welcome. If the stock macros differ, the bootstrap
+  stops with a warning in the log and the printer stays stock.
 - Creality's calibration always overwrites the `default` mesh profile as well;
   that is firmware behavior.
 - The chamber temperature is part of the mesh profile name but is currently always
