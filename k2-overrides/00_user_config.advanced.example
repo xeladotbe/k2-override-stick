@@ -173,7 +173,7 @@
 # variable_tune_profile: 'best'
 #
 # ---------------------------------------------------------------------------
-# Bed screws, for K2_SCREWS_TILT (README: "Leveling the bed screws"). These
+# Bed screws, for K2_SCREWS_TILT (docs/tuning.md, "Leveling the bed screws"). These
 # are not per material or plate.
 # ---------------------------------------------------------------------------
 #
@@ -206,7 +206,7 @@
 # variable_screw_tolerance: 0.05
 #
 # For a single print, K2_<SETTING>=<number> on the slicer's START_PRINT line
-# wins over this file, e.g. K2_Z_OFFSET_PETG=0.02 (README: "Per-print overrides").
+# wins over this file, e.g. K2_Z_OFFSET_PETG=0.02 (docs/configuration.md, "Per-print overrides").
 # ============================================================================
 
 gcode:

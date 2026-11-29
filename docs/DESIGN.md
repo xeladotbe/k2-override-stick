@@ -1,7 +1,7 @@
 # Design notes
 
 How the override stick works inside, and the Klipper/firmware facts behind the
-decisions. For installation and configuration see the [README](../README.md).
+decisions. For installation see the [quick start](quick-start.md), for settings the [configuration](configuration.md) page.
 
 - [Repository layout](#repository-layout)
 - [Stick, bootstrap and boot](#stick-bootstrap-and-boot)
@@ -584,7 +584,7 @@ For every setting in `USER_CONFIG`:
 (→ `[BED_TYPE]` / `['default']` inside it, if it is a dict).
 Known gap: a material's per-plate dict without its own `'default'` falls back
 to the top-level `'default'` as a whole; if that is a dict too, the value
-becomes `0` (Jinja's `|float` on a dict). The README asks to give a per-plate
+becomes `0` (Jinja's `|float` on a dict). [configuration.md](configuration.md) asks to give a per-plate
 top-level `'default'` its own `'default'`.
 
 Then, if `tune_profile` (one string for all prints: off | good | best; the

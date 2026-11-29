@@ -47,7 +47,7 @@
 
 ## ==========================================================================
 ## All settings you can use under a heading
-## (current defaults: 00_defaults.cfg, details: README "Settings")
+## (current defaults: 00_defaults.cfg, details: docs/configuration.md on GitHub)
 ##
 ##   z_offset                    Z-offset in mm for the print
 ##   min_z_offset                lowest Z-offset ever applied

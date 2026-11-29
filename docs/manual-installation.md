@@ -1,0 +1,82 @@
+# Manual installation (without stick or SSH)
+
+Everything the bootstrap does can also be done by hand in Fluidd or Mainsail,
+without a stick and without SSH. The catch: **nothing repairs itself.** A
+firmware update that resets Creality's files leaves the printer unable to
+start a print until you redo step 3 (see below). These steps do exactly what the
+bootstrap does on the printer, but haven't been walked through by hand yet;
+feedback is welcome.
+
+1. **Download**
+   [`k2-overrides.zip`](https://github.com/xeladotbe/k2-override-stick/releases/latest/download/k2-overrides.zip)
+   from the latest release and unpack it on your computer.
+2. **Upload the files.** In Fluidd/Mainsail open the configuration files, create
+   a folder `custom` and upload into it every `.cfg` file from the
+   `k2-overrides` folder. The `scripts` folder isn't needed. To change
+   settings, also upload `00_user_config.advanced.example` and rename it to
+   `00_user_config.cfg`; it explains every setting. Without it, the defaults
+   apply. The `[k2_settings ...]` headings don't work here: Klipper doesn't know
+   them and would not start.
+3. **Rename six stock macros.** Download `gcode_macro.cfg` once as a backup,
+   then open it and change only these six section headers:
+
+   | Before | After |
+   |---|---|
+   | `[gcode_macro START_PRINT]` | `[gcode_macro START_PRINT_STOCK]` |
+   | `[gcode_macro PRINT_PREPARE_CLEAR]` | `[gcode_macro PRINT_PREPARE_CLEAR_STOCK]` |
+   | `[gcode_macro BED_MESH_CALIBRATE_START_PRINT]` | `[gcode_macro BED_MESH_CALIBRATE_START_PRINT_STOCK]` |
+   | `[gcode_macro END_PRINT]` | `[gcode_macro END_PRINT_STOCK]` |
+   | `[gcode_macro RESUME_EXTERNAL_PROCESS]` | `[gcode_macro RESUME_EXTERNAL_PROCESS_STOCK]` |
+   | `[gcode_macro PRINT_TEMP_SET]` | `[gcode_macro PRINT_TEMP_SET_STOCK]` |
+
+   Don't rename anything else, in particular not `CANCEL_PRINT` or `RESUME`.
+4. **Include the files.** Open `printer.cfg` and add this line right above the
+   `#*# <---------------------- SAVE_CONFIG ---------------------->` line (or at
+   the end of the file if there is none):
+
+   ```
+   [include custom/k2_overrides.cfg]
+   ```
+
+   `k2_overrides.cfg` includes all the other files in the right order.
+5. **Switch on.** Create the file `custom/.variables.cfg` with this content
+   (without it, the printer behaves like stock):
+
+   ```
+   [Variables]
+   override_active = 1
+   ```
+
+   Fluidd/Mainsail may hide files starting with a dot; they show up with
+   "show hidden files". Instead of creating the file you can also run
+   `SET_OVERRIDE_ACTIVE VALUE=1` in the console after step 7, which writes it.
+6. **Turn off forced leveling.** In `printer.cfg`, under `[virtual_sdcard]`,
+   set `forced_leveling: false` if it says `true`. With `true` the printer
+   measures a full mesh before every print, whatever the slicer says, and the
+   soak and mesh cache can't help (a firmware update was seen switching it on).
+   If your firmware has no such line, leave it out. (The stick installation does
+   this step itself.)
+7. **Restart.** Save and run `FIRMWARE_RESTART` in the console. The next print
+   starts with a `[K2_OVERRIDES] Plan:` line in the console.
+
+Then set up the slicer as below.
+
+**Changing settings:** edit `custom/00_user_config.cfg` in Fluidd/Mainsail and
+run `FIRMWARE_RESTART`.
+
+**New version:** upload the new `.cfg` files over the old ones (not your
+`00_user_config.cfg`) and run `FIRMWARE_RESTART`. Check the release notes for renamed macros.
+
+**After every firmware update:** before the next print, open `gcode_macro.cfg`
+and check that the six `_STOCK` names from step 3 are still there,
+`printer.cfg` for the include from step 4 and `forced_leveling` from step 6. If the update restored Creality's
+files, redo those steps. Otherwise the print stops with
+`Unknown command "START_PRINT_STOCK"`.
+
+**Uninstalling:** run `K2_CLEAR_MESH_CACHE` in the console, remove the
+include from `printer.cfg`, rename the six sections back (or restore your
+backup of `gcode_macro.cfg`), delete the `custom` folder's files from this
+project (and `custom/.variables.cfg`), then `FIRMWARE_RESTART`.
+
+Don't mix both ways: once a stick with `k2-overrides` is plugged in, the
+bootstrap takes over and overwrites the files in `custom/` with the stick's.
