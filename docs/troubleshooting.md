@@ -6,6 +6,10 @@
 ssh root@<printer-ip> "logread | grep k2-overrides"
 ```
 
+**Asking for help:** run [`K2_REPORT`](commands.md#console-commands) with the material, plate and bed
+temperature of the print in question, and paste its output in a code block, together with your printer model and
+firmware version.
+
 ## Stick and installation
 
 | Problem | What to do |

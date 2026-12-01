@@ -283,8 +283,14 @@ idle ─────────────── START_PRINT ─────�
      (after homing and nozzle clean), so probe and cache share a reference.
      Every check is appended to save_variables `k2_mesh_checks` (last 10:
      file, profile, mean, max, spread, result; entries from before 2026-11-15
-     hold the old shape there, and may read `shift`) for `K2_STATUS`, because the
-     console buffer is gone within minutes on this firmware.
+     hold the old shape there, and may read `shift`; since 0.8.0 also the
+     points `[x, y, probed - reference]` and the soak `[really, planned]` in
+     minutes, from `_K2.soak_waited`, which `_K2_FINISH_WAIT` sets) for
+     `K2_STATUS` and `K2_REPORT`, because the console buffer is gone within
+     minutes on this firmware. `K2_REPORT` prints them with the printer.cfg
+     values the stick depends on, the resolved settings and K2_TUNE's core
+     numbers as one block for bug reports; without file names, since people
+     paste it in public.
    - `calibrate`: no profile yet; calibrated with `PROFILE=<name>`.
 
    Every full calibration in our flow (`calibrate`, and the check's
