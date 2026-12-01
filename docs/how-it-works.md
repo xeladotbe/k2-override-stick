@@ -105,12 +105,19 @@ bed and saves the mesh as a profile, e.g. `bed_mesh_70c_0c_textured_pei_plate`
 (bed 70 °C, chamber 0 °C). Later prints with the same combination load it
 instead of probing the whole bed.
 
-- **Check:** before loading, up to 9 of its points over the print area (3x3) are
-  probed, plus the bed middle if it isn't among them (about 30 seconds). If they differ by more than `mesh_check_tolerance`
-  on average, or any single point does, the bed is measured again and the cache
-  replaced (about 4.5 minutes). This happens, for example, right after a long
-  print, when the whole machine is warm (seen: 0.04–0.05 mm lower than after a
-  short warm-up). Small prints skip the check.
+- **Reference points:** right before a mesh is measured, 9 points are probed
+  (the corners, the middle of each edge and the bed middle, taken from
+  `mesh_min`/`mesh_max` in `printer.cfg`, so they fit the K2, K2 Pro and K2 Plus).
+  They are saved with the mesh, if it gets cached. A full measurement takes about
+  30 seconds longer for that.
+- **Check:** before a cached mesh is loaded, the same 9 points are probed again
+  the same way (about 30 seconds) and compared with its reference points. If they
+  differ by more than `mesh_check_tolerance` on average, or any single point
+  does, the bed is measured again and the cache replaced (about 4.5 minutes).
+  This happens, for example, right after a long print, when the whole machine is
+  warm (seen: 0.04–0.05 mm lower than after a short warm-up). Small prints skip
+  the check. A mesh cached by a version before 0.8.0 has no reference points
+  yet: the first checked print measures it again once.
 - **Age:** after `mesh_max_uses` prints it is measured again, since the check only
   probes a few points.
 - **Clearing:** do it after a nozzle change, a Z calibration or when a plate looks

@@ -111,9 +111,10 @@
 #     }
 #
 # === mesh_check_tolerance ===
-#   Before a cached mesh is used, a few of its points are probed. If they
-#   differ by more than this (mm) on average, or any single point by more
-#   than it, the bed is measured again. 0 = load without checking.
+#   Before a cached mesh is used, 9 points are probed and compared with the
+#   same points probed when it was measured. If they differ by more than this
+#   (mm) on average, or any single point by more than it, the bed is measured
+#   again. 0 = load without checking.
 #   A K2_TUNE result replaces it, unless 0 (see tune_profile).
 #
 # variable_mesh_check_tolerance: {

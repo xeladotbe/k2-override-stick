@@ -197,21 +197,50 @@ idle ─────────────── START_PRINT ─────�
      never soaked, got marked unstable again and measured again on the next
      small print). Unless
      the print is small or `mesh_check_tolerance` is 0, `mesh_check` is set:
-     `_K2_MESH_CHECK` (`20_bed_mesh.cfg`) probes up to 9 grid points of the
-     cached profile (3x3: first, middle and last grid column/row inside the
-     bounding box of the `exclude_object` polygons, stored as `print_area`;
-     fewer than 3 per axis, e.g. a small square: the 3 nearest around its
-     middle; no objects: the whole grid). Grid points
-     only, so no interpolation is needed. After each `PROBE`,
-     `_K2_MESH_CHECK_POINT` reads `probe.last_z_result` (a separate macro, so it
-     is rendered after the probe ran) and appends `[x, y, probed - cached,
-     middle]` to `_K2.mesh_check`; the grid point at the bed middle, where Z is
-     homed, is always probed too. `_K2_MESH_CHECK_DONE` loads the profile if the mean
-     and every single point are within `mesh_check_tolerance`. Otherwise it
+     `_K2_MESH_PROBE` (`20_bed_mesh.cfg`) probes the 9 reference points and
+     `_K2_MESH_CHECK_DONE` compares them with the ones saved for the profile
+     (see "Reference points" below). It loads the profile if the mean and
+     every single point are within `mesh_check_tolerance`. Otherwise it
      calibrates with `PROFILE=` (replacing the cache). Each print that uses a
      cached profile counts in save_variables (`k2_mesh_uses`); after
      `mesh_max_uses` (20) `_K2_PLAN` plans `calibrate` instead, because 9
      points miss local changes.
+
+     **Reference points** (ADR-018, 2026-12-01). The check compares `PROBE`
+     with `PROBE`, not `PROBE` with the cached mesh. Until 0.7.x it probed up
+     to 9 grid points of the cached profile over the print area and compared
+     them with the mesh values. Two things ate the tolerance there: the noise
+     of a single mesh point (~0.007 per warm mesh; two warm meshes differ by
+     std 0.0097), and a systematic difference between `PROBE` and Creality's
+     mesh probing per position (17x17 test 2026-10-11: RMS 0.015, up to 0.055
+     at the left edge; another K2 Plus at 100 °C: fixed per point, std 0.0064,
+     up to 0.015). Good caches were rejected (2 of 6 checks, 22-29 Nov), and a
+     real change could hide behind the offset. `PROBE` against `PROBE` on the
+     same path has no such offset: the other K2 Plus repeated its 9 points
+     within 0.006 on average (max 0.0105) over three rounds.
+     The points come from `[bed_mesh]` `mesh_min`/`mesh_max` (`_K2_MESH_POINTS`:
+     min, middle and max per axis), so they fit every K2 model; the middle is
+     where stock `_HOME_Z` homes. They are probed right after the soak and the
+     `G28 Z` (step 5), where the stock flow would calibrate: before every full
+     mesh in our flow (`calibrate`, ~30 s more) and as the check. A check that
+     fails re-measures and its probes become the new reference, so that costs
+     nothing extra. `_K2_MESH_VERIFY` keeps them as save_variables
+     `k2_mesh_refs[profile]` (`[x, y, z]` each) only if the mesh is cached as
+     stable; a moving bed or a mesh without probes (check off) drops the old
+     reference. A passed check never replaces the reference, so it can't
+     creep along with the bed. Entries of profiles removed outside the stick
+     (Fluidd, `BED_MESH_PROFILE REMOVE=`) are dropped whenever `k2_mesh_refs`
+     or `k2_mesh_uses` is written; until then they are never read, since a
+     missing profile is measured again. Probed before the mesh rather than after it:
+     the reference and every later check then see the bed at the same moment
+     after homing; a bed that moves during the 4.5 min of the mesh isn't
+     cached anyway. No reference, or one at other coordinates (`mesh_min`/
+     `mesh_max` changed): re-measure once (meshes cached by 0.7.x). Without
+     `mesh_min`/`mesh_max` there are no points: `mesh_refs`/`mesh_check` stay
+     off, the cache loads unchecked, `_K2_PLAN` warns. Open: the tolerances
+     still come from K2_TUNE's checks against its mesh (see "K2_TUNE"), which
+     is conservative for `PROBE` against `PROBE`; the validation test
+     (`devtools/probe_repeat.py`) gives the start values.
 
      **No Z-offset shift, one tolerance** (2026-11-16). Until then a mesh that
      was off but "only shifted" was loaded anyway and the shift put on the
@@ -477,6 +506,9 @@ shown as *best*.
 - `mesh_check_tolerance`: max(0.02 / 0.015, 2x / 1.5x the worst check mean +
   2x noise, 1.5x / 1.2x the worst single point). Results saved before
   2026-11-16 also hold a `mesh_check_shape_tolerance`, which is ignored.
+  The checks still compare `PROBE` with K2_TUNE's mesh, while the print's
+  check compares `PROBE` with the reference points (ADR-018): the suggestion
+  is on the safe side until it is derived from `PROBE` against `PROBE`.
 - `soak_stable_mm_per_min`: the largest rate that doesn't end the dynamic soak
   too early on this curve, or `0` (see "Dynamic soak").
 
