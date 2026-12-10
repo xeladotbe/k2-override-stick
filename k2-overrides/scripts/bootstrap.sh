@@ -35,6 +35,7 @@ trap cleanup_run_dir EXIT
 # /tmp is a tmpfs, so a stale lock can't survive a reboot.
 LOCK_DIR="/tmp/k2-overrides.lock"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+    echo "Another bootstrap is already running (stick plugged in or printer booting), it applies the overrides; nothing done here. Its progress: logread | grep k2-overrides"
     logger -t k2-overrides "bootstrap already running, skipping"
     exit 0
 fi
