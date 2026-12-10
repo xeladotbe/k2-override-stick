@@ -77,7 +77,7 @@ printer are in `00_defaults.cfg` on your stick.
 |---|---|---|
 | `z_offset` | `0` | Z-offset in mm, applied at the end of the start sequence. Larger = nozzle farther from the bed. |
 | `min_z_offset` | `-0.05` | Lowest Z-offset ever applied. |
-| `soak_minutes` | `5` (ABS `10`) | [Heat soak](how-it-works.md#heat-soak) once the bed is at temperature, `0` = none. Always the maximum. |
+| `soak_minutes` | `15` (PETG `25`, ABS and ASA `35`) | [Heat soak](how-it-works.md#heat-soak) once the bed is at temperature, `0` = none. Always the maximum: a [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer) result shortens it where your bed settles sooner. |
 | `soak_stable_mm_per_min` | `0` | [Dynamic soak](how-it-works.md#dynamic-soak): start once the bed rises no faster than this, `0` = off. Needs `soak_minutes` above 7. |
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
