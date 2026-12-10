@@ -253,10 +253,10 @@ idle ─────────────── START_PRINT ─────�
      cached anyway. No reference, or one at other coordinates (`mesh_min`/
      `mesh_max` changed): re-measure once (meshes cached by 0.7.x). Without
      `mesh_min`/`mesh_max` there are no points: `mesh_refs`/`mesh_check` stay
-     off, the cache loads unchecked, `_K2_PLAN` warns. Open: the tolerances
-     still come from K2_TUNE's checks against its mesh (see "K2_TUNE"), which
-     is conservative for `PROBE` against `PROBE`; the validation test
-     (`devtools/probe_repeat.py`) gives the start values.
+     off, the cache loads unchecked, `_K2_PLAN` warns. K2_TUNE measures the
+     same check `PROBE` against `PROBE` since 2026-12-02 (see "K2_TUNE"), so
+     a K2_TUNE run is also the validation test. Open: the default
+     `mesh_check_tolerance` (0.025) waits for that run's numbers.
 
      **No Z-offset shift, one tolerance** (2026-11-16). Until then a mesh that
      was off but "only shifted" was loaded anyway and the shift put on the
@@ -494,24 +494,39 @@ hour would be wasted (2026-11-13). Nozzle off throughout: on
 1. `G28`, then 10x `PROBE` at the bed middle (std = probe noise), bed on.
 2. `_K2_TUNE_TICK` (`delayed_gcode`, so `K2_TUNE_STOP` and a starting print
    get in between): every 5 s until the bed is within 1 °C, then every minute
-   `PROBE` at the middle, every 5th minute also the 4 mesh corners, no
-   re-homing. Each round is scheduled against `_K2_TUNE.start_t`
+   `PROBE` at the middle, every 5th minute also the 4 mesh corners and the 4
+   edge middles (`edges`, so the curve holds all 9 reference points for
+   replaying a warm-start check, ADR-019), no re-homing. Each round is scheduled against `_K2_TUNE.start_t`
    (`toolhead.estimated_print_time` when the curve began), not 60 s after the
    last round finished, so minute *n* really is *n* minutes in: the probes
-   themselves took ~3 s, a corner round ~15 s, which the suggested soak times
+   themselves took ~3 s, a round with corners and edge middles ~27 s, which the suggested soak times
    and the mm/min rates would otherwise carry as an error (same cause as the soak above). `_K2_TUNE_EVAL`: settled when each corner against the middle
-   (their mean is the dome) changed at most 0.01 over each of the last two
-   corner rounds (per corner since 2026-10-12, for saddle-shaped beds) and the
+   (their mean is the dome) moves at most 0.0075 per 5 minutes, as the
+   least-squares slope over the last 4 corner rounds (15 min; per corner
+   since 2026-10-12, for saddle-shaped beds) and the
    whole bed rises at most 0.0025 mm/min (3-minute means of the middle, 5
-   minutes apart); or `MAX_MINUTES`. A slow rise of the whole bed (frame and
+   minutes apart); or `MAX_MINUTES`. Until 2026-12-09 the corner rule took
+   the largest single 5-minute step against 0.01, but one round's single
+   probes jump ~0.015, so noise alone kept a settled bed "moving". The
+   obvious fix, the 10-minute trend against 0.01, would have stopped the
+   50 °C run 4 at minute 27 in a lull, after which a corner crept another
+   0.023 (~0.007 per 5 min, steady, until 40-45): every rule at 0.01 lets
+   such a creep through, the step rule only caught it by its noise. The
+   slope averages the noise down to ~0.45x a round's scatter (the 10-minute
+   trend ~0.7x) and at 0.0075 ends run 4 at 45 and the pre-warmed run 5 at
+   20, both with nothing left to move (`devtools/tune_recheck.py`). A slow rise of the whole bed (frame and
    chamber warming, ~0.002 mm/min on 2026-10-07) is harmless for a first
    layer, the shape is what the mesh must match. The first run judged the
    middle's absolute height instead and needed 41 min for a shape that was
    final after ~25.
-3. `_K2_TUNE_FINAL` (blocking, ~15 min): `G28 Z`, mesh as profile `k2_tune`
-   (its middle should read ~0), 3 rounds of the whole-bed check points
-   (first/middle/last grid column and row) against it, 5x `G28 Z` + `PROBE` at
-   the middle.
+3. `_K2_TUNE_FINAL` (blocking, ~20 min), the print start's mesh check five
+   times over: `_K2_TUNE_ROUND` = `G28 Z` + `PROBE` at the 9 reference points,
+   3x each in a row (same points, order and repeats as `_K2_MESH_PROBE`,
+   ADR-027; each point counts with its median). Round 1, then the mesh as
+   profile `k2_tune` (its middle should read ~0), then rounds 2-5. The
+   middle's median of each round is also the homing repeat (`homes`). Until
+   2026-12-02 it was 3 rounds against the mesh without re-homing plus 5x
+   `G28 Z` at the middle; until 2026-12-09 one probe per point.
 4. `_K2_TUNE_END`: bed off, `k2_tune` removed (`CXSAVE_CONFIG`), then
    `_K2_TUNE_RESULT` saves save_variables `k2_tune[<temp>]` (curve, corners,
    homes, suggestions; `k2_tune_runs` counts runs, Jinja has no date) and
@@ -525,18 +540,22 @@ part is over, so in `final` it always means the part died (2026-11-13).
 
 Suggestions come in two tiers, rounded up to 0.005. The soak ends when each
 corner against the middle stays within *band* of its final value and the whole bed rises at most
-*rate* (3-minute means, 5 minutes apart): *good* 0.02 / 0.004 mm/min with
+*rate* (3-minute means, 5 minutes apart). Each corner round is averaged with
+its neighbours 5 minutes before and after (the last one with the one before)
+since 2026-12-09, for the same noise as above: *good* 0.02 / 0.004 mm/min with
 looser tolerances (cache used more often), *best* 0.01 / 0.003 with
 tolerances close to what was measured. Older saved results without tiers are
 shown as *best*.
 - `mesh_stable_tolerance`: max(0.03 / 0.02, 3x / 2x (worst |middle| of the
   homing repeats and the mesh middle + noise)).
-- Check points: a point off by about the same amount in all 3 rounds (more
-  than max(0.015, 4x noise), spread between rounds smaller than the offset) is
-  systematic: reported, left out of the tolerances. If that leaves no point at
-  all, the check tolerances are the tier's minimum and the report says so
-  (before, the evaluation failed on `max()` of an empty list and left the run
-  stuck as above). 2026-10-07: X5/Y5 read
+- Check points (since 2026-12-02): rounds 2-5 against round 1, `PROBE`
+  against `PROBE` after `G28 Z`, as the print's check (ADR-018). A point that
+  reads differently from the mesh cancels, so the former "systematic" handling
+  is gone; results saved before still carry `systematic` and the report still
+  shows it. Saved as `check_ref: 'probe'`, `checks` = raw `[round, x, y, z]`
+  (3 per point and round since 2026-12-09), `check_scatter` = [worst round
+  mean, worst point], both from the medians. History of the
+  systematic points against the mesh: 2026-10-07: X5/Y5 read
   -0.021 in every round against the mesh (mesh probing there -0.165, `PROBE`
   ~-0.19); a whole-bed check over that corner re-measures because of it.
   2026-10-11 at 50 °C: X5/Y5 -0.037, X5/Y175 -0.018, X5/Y345 +0.027 (the
@@ -549,12 +568,11 @@ shown as *best*.
   whole (middle +0.14), settled 27 min (good soak 15). 5 minutes of soak
   still gave good PLA first layers at 50 °C, which is why `soak_minutes` caps
   the tuned soak (see "Settings resolution").
-- `mesh_check_tolerance`: max(0.02 / 0.015, 2x / 1.5x the worst check mean +
-  2x noise, 1.5x / 1.2x the worst single point). Results saved before
-  2026-11-16 also hold a `mesh_check_shape_tolerance`, which is ignored.
-  The checks still compare `PROBE` with K2_TUNE's mesh, while the print's
-  check compares `PROBE` with the reference points (ADR-018): the suggestion
-  is on the safe side until it is derived from `PROBE` against `PROBE`.
+- `mesh_check_tolerance`: max(0.015 / 0.01, 2x / 1.5x the worst check mean +
+  2x noise, 1.5x / 1.2x the worst single point). The minimums were 0.02 /
+  0.015 while the checks compared `PROBE` with the mesh (before 2026-12-02).
+  Results saved before 2026-11-16 also hold a `mesh_check_shape_tolerance`,
+  which is ignored.
 - `soak_stable_mm_per_min`: the largest rate that doesn't end the dynamic soak
   too early on this curve, or `0` (see "Dynamic soak").
 

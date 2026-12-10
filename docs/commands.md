@@ -12,6 +12,6 @@ Type these in the Fluidd/Mainsail console:
 | `K2_CLEAR_MESH_CACHE` | Deletes all cached meshes (never the `default` profile). |
 | `K2_CLEAR_MESH_CACHE FILTER=70c` | Deletes only the cached meshes whose name contains `70c`. |
 | `K2_TUNE BED_TEMP=70` | Measures how *your* bed behaves at that temperature and suggests settings for it (see [Tuning the settings for your printer](tuning.md#tuning-the-settings-for-your-printer)). |
-| `K2_TUNE_STOP` | Cancels a running `K2_TUNE` (not during its final part, about 15 minutes of mesh, checks and homing). |
+| `K2_TUNE_STOP` | Cancels a running `K2_TUNE` (not during its final part, about 20 minutes of mesh, checks and homing). |
 | `K2_FILAMENT_Z_OFFSET Z=0.045` | Sets this print's Z-offset, keeping a fresh mesh's drift correction (meant for the filament profile's start G-code, see [Z-offset in the filament profile](configuration.md#z-offset-in-the-filament-profile)). |
 | `K2_SCREWS_TILT` | Tells you how far to turn each bed leveling screw (see [Leveling the bed screws](tuning.md#leveling-the-bed-screws)). |

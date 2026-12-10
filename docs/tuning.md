@@ -16,12 +16,14 @@ temperature, so the result would never be used.
    get less reliable.
 2. It moves on its own for about an hour, with the nozzle off: keep the door
    closed and your hands out. `K2_TUNE_STOP` cancels it, but not during the final
-   part (steps 4 and 5, about 15 minutes).
+   part (steps 4 and 5, about 20 minutes).
 3. It homes, probes the bed middle 10 times (probe noise), heats the bed and
-   probes the middle every minute (the corners every 5 minutes) until the bed
+   probes the middle every minute (corners and edge middles every 5 minutes) until the bed
    stops moving, at most `MAX_MINUTES=` (default 45).
-4. It measures a full mesh, repeats the cached-mesh check against it three times
-   and homes Z five times.
+4. It runs the print start's mesh check five times: home Z and probe 9 points
+   (3 times each, as a print does), then a full mesh, then four more rounds of
+   home Z and the 9 points. How far those rounds differ from the first sets
+   `mesh_check_tolerance`.
 5. The bed turns off, and the suggestions are printed and kept (`K2_STATUS` shows
    them again). There are two sets: **good** (shorter soak, the cache is used
    more often) and **best** (the bed has fully settled, strictest checks, more
