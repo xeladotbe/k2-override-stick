@@ -109,6 +109,26 @@ def check_shape(option, value):
                                      % (option, sub, key))
 
 
+def check_sections(parser):
+    # "where" is what the console and K2_STATUS show, so it has to say what is wrong on its own (letters, digits,
+    # spaces and _ . - only). Both cases were real files (Discussion #5).
+    for section in parser.sections():
+        if section.lower().startswith('k2') and parser.has_option(section, 'gcode'):
+            raise Rejected('%s is inside a gcode_macro block - move it below the gcode line' % section,
+                           '[%s] holds a gcode: line, so it sits between a [gcode_macro ...] heading and that '
+                           "macro's gcode: line. Put [k2_settings ...] sections after the whole macro block, or "
+                           'remove [%s] if it holds nothing else' % (section, USER_CONFIG))
+
+    for section in parser.sections():
+        bare = section.strip().strip('[]').strip()
+        spaced = bare.lower().startswith('k2') and section != bare
+
+        if bare and ('[' in section or ']' in section or spaced):
+            raise Rejected('heading %s has a bracket or space too many' % bare,
+                           '[%s]: a heading is one [ and one ] around the name, nothing else, e.g. [%s]'
+                           % (section, bare))
+
+
 def heading(section):
     """(material or None for default, filament profile or None, plate or None) of a [k2_settings ...] section name."""
     words = section.split(None, 1)
@@ -307,6 +327,7 @@ def render(parser):
 def build(path, defaults_path, out):
     parser = read_config(path)
     check_values(parser)
+    check_sections(parser)
     ours = [s for s in parser.sections() if s.lower().startswith('k2')]
 
     if ours and out is None:

@@ -25,7 +25,7 @@ firmware version.
 
 | Problem | What to do |
 |---|---|
-| `00_user_config.cfg on the stick was not applied` | The named setting or heading isn't written correctly: spelling, `on` before the plate, a dot in numbers; in the advanced notation quotes, commas, braces, indentation (see [Configuration](configuration.md#configuration)). The log says what is wrong. Fix it and plug the stick in again. |
+| `00_user_config.cfg on the stick was not applied` | The named setting or heading isn't written correctly: spelling, `on` before the plate, a dot in numbers; in the advanced notation quotes, commas, braces, indentation (see [Configuration](configuration.md#configuration)). A `[k2_settings ...]` heading must not sit between `[gcode_macro USER_CONFIG]` and its `gcode:` line (put it after the whole block), and a heading has exactly one `[` and one `]`. The log says what is wrong. Fix it and plug the stick in again. |
 | No `[K2_OVERRIDES]` lines at the print start although the stick is plugged in | Does `K2_STATUS` show `Override active: 0`? The log shows `Stick removed` when the stick briefly dropped off the USB bus; a stick that is back within 15 s keeps the overrides on. Check that it sits firmly, re-plug it, or run `SET_OVERRIDE_ACTIVE VALUE=1`. |
 | Z-offset or soak ignore the material/plate | Does the `Plan:` line show your material and plate? If not, check the [slicer setup](quick-start.md#3-set-up-the-slicer). Plate names must match exactly, including upper/lower case. |
 | A setting shows `0` unexpectedly | In the advanced notation, your file lists the setting without a `'default'` (it replaces the default completely), or an outer `'default'` per plate lacks its own `'default'`. |
