@@ -76,7 +76,10 @@ bed is thermally settled. The print is paused meanwhile.
   longer while the printer is homing or probing.
 - **Resume** (touchscreen, slicer or Fluidd) skips the rest of the soak: the
   printer starts homing and probing right away and continues the print. The
-  touchscreen and the slicer show a spinner until the print runs.
+  touchscreen and the slicer show a spinner until the print runs. A bed that
+  hasn't soaked through never replaces the cache: a cached mesh whose check
+  passes is used, otherwise this print measures a mesh for itself only, and the
+  cache stays as it was ("Soak cut short: fresh mesh for this print only").
 
 ### Dynamic soak
 

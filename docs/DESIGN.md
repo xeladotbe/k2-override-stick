@@ -368,7 +368,19 @@ idle ─────────────── START_PRINT ─────�
    `soak_end` to 0; `soak_left` is kept up to date for the console only.
    Then `_K2_FINISH_WAIT` (stops the tick, restores `idle_timeout`, runs
    `_K2_CONTINUE`, re-saves `PAUSE_STATE`) and `RESUME_BASE`. A resume pressed
-   during the wait runs `_K2_FINISH_WAIT` early (see hooks). Once the phase is
+   during the wait runs `_K2_FINISH_WAIT` early (see hooks) and sets
+   `_K2.soak_cut` (ADR-022, 2026-12-09). With the "newest measurement wins"
+   rule a cut-short soak replaced the settled cache and its reference with a
+   transitional state, which the next normal print threw away again (8 Dec:
+   cut after ~0 min, check off by 0.069, re-measured and cached). Now a check
+   that passes still loads the cache (count +1, reference untouched as
+   always); otherwise `_K2_CALIBRATE` measures without `PROFILE=` (into
+   'default', `soak_cut` 2), probes only the middle, 3 times before and 3
+   times after it (no reference to keep; after a failed check its round's
+   middle is the "before"), applies the drift part, and leaves `k2_mesh_uses`/`k2_mesh_refs`
+   alone; `_K2_FINALIZE` keeps 'default' then. Only resume counts: the
+   dynamic end, the timer, or a planned soak of 0 are no cut (ADR-018:
+   `soak_minutes` is the user's to choose). Once the phase is
    past the wait, a tick that was still pending does nothing; if the print was
    resumed behind our back, it resets and stops.
 
