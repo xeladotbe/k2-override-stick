@@ -596,14 +596,14 @@ while printing it counted as "not checked" and installed the broken file. It che
 makes sense (`_K2_PLAN` reports that).
 
 **`[k2_settings ...]` headings** (2026-11-29) are the second notation, without
-braces and quotes: `[k2_settings <material|default>[ on <plate>]]` with
+braces and quotes: `[k2_settings <material|default>[ with profile <profile>][ on <plate>]]` with
 `name: number` lines. Klipper can't read them, so they exist only on the stick
 and need the bootstrap (no manual installation). A Klipper Python module that
 reads such sections was rejected: a firmware update can remove it, and a
 missing module stops Klipper. The bootstrap translates them into
 `USER_CONFIG` maps, appended as variables, so the macros know only one
-notation. Precedence per setting: material on plate > material > default on
-plate > default > `00_defaults.cfg`; every user value beats every shipped one,
+notation. Precedence per setting: (material + profile, see below) material on
+plate > material > default on plate > default > `00_defaults.cfg`; every user value beats every shipped one,
 so `soak_minutes` under `default` also replaces the shipped ABS value. A
 setting that is also a `variable_` in the same file is merged slot by slot
 (the shipped default drops out, as for any `variable_`); the same slot twice is
@@ -613,6 +613,36 @@ an error. The map is written out in full (every material and plate named), since
 headings (comments are lost there), else copied byte for byte. The list of
 per-material settings in `user_config.py` must match `_K2_PLAN`'s `names`.
 
+**Filament profiles** (ADR-025/026, 2026-12-08/09). `MATERIAL=` is only the
+filament type, so two PETGs could only differ through `K2_FILAMENT_Z_OFFSET` in
+the slicer profile, and only in Z. The first version keyed on Creality Print's
+`filament_ids`, but a copied or renamed filament profile stores no ID of its
+own and inherits its parent's (checked in G-code footers: a copy of Generic PLA
+sends `00001` like Generic PLA itself), so most self-made profiles shared one
+ID. The key is now the profile name, `FILAMENT_PROFILE="{filament_settings_id[initial_tool]}"`
+(checked in Creality Print: `"Hyper PETG @Creality K2 Plus 0.4 nozzle"`).
+`_K2_PLAN` cuts it at `@` (printer and nozzle, so one entry covers every
+nozzle) and drops a trailing `(<project>.3mf)`, which Creality Print appends
+to a profile changed inside a project (no space before it, so the cut comes
+first, then the character check). Names keep their spelling for the console and
+compare in any case. A profile is a third key, inside its material: there a
+number is a plate and a dict a profile with its own plates and `'default'`.
+That keeps every existing file valid and needs no new top level. Profiles never
+stand alone, so `FILAMENT_PROFILE=` without `MATERIAL=` is reported and
+ignored, and a profile under `'default'` is rejected. The profile beats the
+plate (user decision): material + profile on plate > material + profile >
+material on plate > material > default on plate > default. `user_config.py`
+rejects the shapes `_K2_PLAN` would skip silently (a profile under
+`'default'`, nested deeper, or with characters the slicer line can't carry),
+upper-cases profile names and cuts them at `@` (a name pasted from the slicer
+works), and writes every profile as a dict, since a number in a material reads
+as a plate. Simple notation: `[k2_settings <material> with profile <profile>[
+on <plate>]]`; the plate follows the *last* ` on `, since a profile name may
+hold one and a plate name doesn't. A profile name can't be told from a plate or
+material name by its shape, so unlike the IDs there is no check for a profile on
+the top level or without braces. `K2_*` params have profile variants: see
+below.
+
 `USER_CONFIG` is defined twice: `00_defaults.cfg` with every setting, then
 the user's `00_user_config.cfg`. Klipper merges same-named sections key by key
 (later file wins), so the user file overrides whole settings, never parts of
@@ -620,6 +650,7 @@ one. It is git-ignored and only created on the stick, so an update can't
 overwrite it.
 
 For every setting in `USER_CONFIG`:
+`[MATERIAL][profile][BED_TYPE]` → `[MATERIAL][profile]['default']` →
 `[MATERIAL][BED_TYPE]` → `[MATERIAL]['default']` → top-level `'default'`
 (→ `[BED_TYPE]` / `['default']` inside it, if it is a dict).
 Known gap: a material's per-plate dict without its own `'default'` falls back
@@ -651,10 +682,12 @@ the config values; a missing temperature is also added to save_variables
 it).
 
 Then the `K2_*` params from the `START_PRINT` line win, most specific last:
-`K2_<NAME>` < `K2_<NAME>_<M>` < `K2_<NAME>_<M>_<B>` (`<M>`/`<B>` upper case,
-spaces and `-` → `_`). `..._DEFAULT` names are rejected on purpose (use the
+`K2_<NAME>` < `K2_<NAME>_<M>` < `K2_<NAME>_<M>_<B>` < `K2_<NAME>_<M>_<P>` <
+`K2_<NAME>_<M>_<P>_<B>` (ADR-026: the profile beats the plate; `<M>`/`<P>`/`<B>`
+upper case, spaces and `-` → `_`). A variant for another material, profile or
+plate is skipped without a message, since one slicer line serves every filament. `..._DEFAULT` names are rejected on purpose (use the
 material-wide name). Values: at most one leading `-` and one `.`, digits
-otherwise. `MATERIAL`/`BED_TYPE`: letters, digits and ` _.+-` only, since they
+otherwise. `MATERIAL`/`FILAMENT_PROFILE` (after the cut)/`BED_TYPE`: letters, digits and ` _.+-` only, since they
 end up in G-code lines and the stored plan. The `Plan:`/`Z-offset` lines name
 the winning `K2_*` param, so a typo in the material or plate part shows up as a
 missing "(K2_...)".

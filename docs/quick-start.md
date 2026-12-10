@@ -48,6 +48,8 @@ START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_tempe
 
 Keep the quotes around `BED_TYPE`, plate names contain spaces. Without this line
 everything still works, only without material- and plate-specific values.
+Settings for a single filament need one more parameter, see
+[Per-filament settings](configuration.md#per-filament-settings).
 
 Leave **"Print Calibration"** in the print dialog off. When it is on, the printer
 runs Creality's own bed calibration and this project stays out of the way (no

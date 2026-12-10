@@ -7,10 +7,14 @@
 ##   [k2_settings default on High Temp Plate]     every print on this plate
 ##   [k2_settings PETG]                           every print with this material
 ##   [k2_settings PETG on Textured PEI Plate]     this material on this plate
+##   [k2_settings PETG with profile eSUN PETG]    one filament profile
+##   [k2_settings PETG with profile eSUN PETG on Textured PEI Plate]
 ##
-## The more specific heading wins: material on plate, then material, then
-## default on plate, then default. What you don't set at all keeps the value
-## from 00_defaults.cfg.
+## The more specific heading wins: material with profile on plate, then
+## material with profile, then material on plate, then material, then default
+## on plate, then default. What you don't set keeps the value from
+## 00_defaults.cfg. Filament profiles (the slicer's profile name, needs
+## FILAMENT_PROFILE=): docs/configuration.md, "Per-filament settings".
 ## The material is the slicer's filament type; write plate names exactly as the
 ## slicer shows them, upper and lower case included.
 ##

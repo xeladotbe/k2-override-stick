@@ -6,7 +6,7 @@
 #
 # With the stick there is also the simple notation, [k2_settings PETG] headings
 # (00_user_config.cfg.example). Both may be used in one file, but not for the
-# same setting of the same material and plate.
+# same setting of the same material, filament profile and plate.
 #
 # Only list what you want to change: everything else keeps its value from
 # 00_defaults.cfg. A setting you list replaces its default COMPLETELY, so when
@@ -51,6 +51,17 @@
 # variable_z_offset: {
 #     'default': {'High Temp Plate': 0.045, 'default': 0},
 #     'PETG': {'High Temp Plate': 0.007, 'default': 0},
+#     }
+#
+#    One filament profile of a material gets its own values under the
+#    profile's name without '@...' (FILAMENT_PROFILE= on the START_PRINT line,
+#    see docs/configuration.md), any case, in braces of its own even for one
+#    value. Its unlisted plates use its 'default', else the material's value
+#    for that plate:
+#
+# variable_z_offset: {
+#     'default': 0.05,
+#     'PLA': {'Hyper PLA': {'Textured PEI Plate': 0.01, 'default': 0.03}, 'default': 0.05},
 #     }
 #
 # ---------------------------------------------------------------------------

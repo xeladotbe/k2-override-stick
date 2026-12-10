@@ -7,7 +7,7 @@ overwrites it.
 
 On this page: [simple notation](#simple-notation) ·
 [all settings](#settings) · [applying changes](#changing-settings-later) ·
-[per print](#per-print-overrides) · [per filament](#per-filament-z-offset) ·
+[per print](#per-print-overrides) · [per filament](#per-filament-settings) ·
 [advanced notation](#advanced-notation) ·
 [other Klipper settings](#other-klipper-settings)
 
@@ -34,6 +34,9 @@ soak_minutes: 15
 
 [k2_settings PETG on Textured PEI Plate]
 z_offset: 0.02
+
+[k2_settings PETG with profile eSUN PETG]
+z_offset: 0.03
 ```
 
 | Heading | Applies to |
@@ -42,9 +45,12 @@ z_offset: 0.02
 | `[k2_settings default on <plate>]` | every print on this plate |
 | `[k2_settings <material>]` | every print with this material |
 | `[k2_settings <material> on <plate>]` | this material on this plate |
+| `[k2_settings <material> with profile <profile>]` | this filament profile, see [per filament](#per-filament-settings) |
+| `[k2_settings <material> with profile <profile> on <plate>]` | this filament profile on this plate |
 
-- **The more specific heading wins:** material on plate, then material, then
-  `default` on plate, then `default`.
+- **The more specific heading wins:** material with profile on plate, then
+  material with profile, then material on plate, then material, then `default`
+  on plate, then `default`. A filament profile beats the plate.
 - **What you don't set** keeps the value from `00_defaults.cfg`. A setting under
   `[k2_settings default]` replaces the shipped one for every material: with
   `soak_minutes: 8` there, ABS gets 8 too, unless you give ABS its own heading.
@@ -60,7 +66,7 @@ A file with a mistake is not applied: the previous settings stay (without any,
 the defaults apply), and the console and `K2_STATUS` say where it is. The
 printer's `custom/00_user_config.cfg` holds a translation into the
 [advanced notation](#advanced-notation);
-`K2_STATUS MATERIAL=… BED_TYPE="…"` shows what applies to a print.
+`K2_STATUS MATERIAL=… FILAMENT_PROFILE="…" BED_TYPE="…"` shows what applies to a print.
 
 ## Settings
 
@@ -120,16 +126,20 @@ in the filament's or process's start G-code:
 START_PRINT ... MATERIAL=PETG BED_TYPE="High Temp Plate" K2_SOAK_MINUTES=10 K2_Z_OFFSET=0.02
 ```
 
-The name is `K2_` + the setting in upper case, optionally followed by a material
-and a plate (upper case, spaces and `-` become `_`):
+The name is `K2_` + the setting in upper case, optionally followed by a material,
+a [filament profile](#per-filament-settings) and a plate (upper case, spaces and
+`-` become `_`):
 
 | Parameter | Applies to |
 |---|---|
 | `K2_Z_OFFSET=0.02` | this print |
 | `K2_Z_OFFSET_PETG=0.02` | this print, if the material is PETG |
 | `K2_Z_OFFSET_PETG_HIGH_TEMP_PLATE=0.02` | this print, if PETG on the High Temp Plate |
+| `K2_Z_OFFSET_PETG_ESUN_PETG=0.02` | this print, if PETG with the profile eSUN PETG |
+| `K2_Z_OFFSET_PETG_ESUN_PETG_HIGH_TEMP_PLATE=0.02` | this print, if PETG with the profile eSUN PETG on the High Temp Plate |
 
-The most specific one wins, and all of them win over `00_user_config.cfg`.
+The most specific one wins (the profile beats the plate), and all of them win over
+`00_user_config.cfg`.
 Values are plain numbers; wrong names or values are reported in the console and
 ignored.
 
@@ -139,19 +149,57 @@ one with `off` and one with `best` for prints where the first layer matters. A
 `K2_SOAK_MINUTES=` on the same line sets the soak as given, even above the tuned
 one.
 
-## Per-filament Z-offset
+## Per-filament settings
 
-The slicer only passes the material type, so all PETGs share one Z-offset. If a
-brand or variant needs its own (calibrate its flow ratio first), put this into
-the **filament profile's start G-code**:
+`MATERIAL=` is only the filament type, so all your PETGs share one Z-offset. If a
+brand or variant needs its own (calibrate its flow ratio first), give it
+settings under the name of its filament profile in the slicer:
+
+1. Add `FILAMENT_PROFILE=` to the `START_PRINT` line of the
+   [slicer setup](quick-start.md#3-set-up-the-slicer). Creality Print fills in
+   the filament profile's name:
+
+   ```
+   START_PRINT ... MATERIAL={filament_type[initial_tool]} BED_TYPE="{curr_bed_type}" FILAMENT_PROFILE="{filament_settings_id[initial_tool]}"
+   ```
+
+2. Start a print with that filament. The console's `Plan:` line shows the
+   profile, e.g. `Plan: PETG with profile eSUN PETG on High Temp Plate, ...`.
+3. Put its settings under that name:
+
+   ```
+   [k2_settings PETG with profile eSUN PETG]
+   z_offset: 0.03
+
+   [k2_settings PETG with profile eSUN PETG on High Temp Plate]
+   z_offset: 0.01
+   ```
+
+- The name counts without `@` and what follows it (printer and nozzle), so one
+  heading covers every nozzle. Upper or lower case doesn't matter, and a name
+  pasted with its `@` part works too.
+- Names hold letters, digits, spaces and `_ . + -` only. A profile with other
+  characters is reported in the console and gets its material's settings:
+  rename it in the slicer.
+- Rename a profile in the slicer and its heading needs the new name too.
+- The plate starts after the last ` on ` of a heading. A profile named e.g.
+  `Glow on Dark` therefore needs a plate (`... with profile Glow on Dark on High
+  Temp Plate`) or the [advanced notation](#advanced-notation).
+- Every setting except `tune_profile` works per profile.
+- A filament without settings of its own uses its material's, and so does a
+  print without `FILAMENT_PROFILE=`.
+
+### Z-offset in the filament profile
+
+Put this into the **filament profile's start G-code**:
 
 ```
 K2_FILAMENT_Z_OFFSET Z=0.045
 ```
 
-- It runs right before the first layer and replaces the material's Z-offset for
-  this print. The [drift correction](how-it-works.md#a-bed-that-is-still-moving)
-  is added on top (a plain `SET_GCODE_OFFSET Z=` would drop it).
+- It runs right before the first layer and replaces the Z-offset for this print.
+  The [drift correction](how-it-works.md#a-bed-that-is-still-moving) is added on
+  top (a plain `SET_GCODE_OFFSET Z=` would drop it).
 - Small negative values are fine; below `min_z_offset` the value is raised to it.
 - Only the first call of a print counts. The slicer repeats the filament start
   G-code at every filament change, and a new offset there would shift all
@@ -165,8 +213,8 @@ K2_FILAMENT_Z_OFFSET Z=0.045
 Klipper's own `variable_` maps. It works with and without the stick, and it is
 the only way to set the `screw_*` settings.
 `00_user_config.advanced.example` explains every setting in it. Both notations
-may be used in one file, but not for the same setting of the same material and
-plate.
+may be used in one file, but not for the same setting of the same material,
+filament profile and plate.
 
 Start the file with the section header and end it with an empty `gcode:`:
 
@@ -207,15 +255,26 @@ A setting is
       }
   ```
 
+- **per [filament profile](#per-filament-settings)**, inside its material and
+  always in braces of its own, even for one value:
+
+  ```
+  variable_z_offset: {
+      'default': 0.05,
+      'PLA': {'Hyper PLA': {'Textured PEI Plate': 0.01, 'default': 0.03}, 'default': 0.05},
+      }
+  ```
+
 Rules:
 
 - A setting you list replaces its default **completely**: with
   `variable_soak_minutes: {'PETG': 8}` every other material gets no soak, since
-  the `'default': 5` is gone too. Copy it from `00_defaults.cfg` and change what
+  the `'default': 15` is gone too. Copy it from `00_defaults.cfg` and change what
   you need.
 - A plate that isn't listed uses the material's `'default'`, otherwise the outer
   `'default'`. If the outer `'default'` is itself per plate, give it its own
-  `'default'`, or unlisted plates get `0`.
+  `'default'`, or unlisted plates get `0`. A filament profile's unlisted plate
+  uses the profile's `'default'`, otherwise the material's value for that plate.
 - Numbers use a dot, text goes in quotes (`'best'`, not `{'best'}`).
   `tune_profile` and the `screw_*` settings are not per material.
 - The bootstrap doesn't apply a file with a syntax or type mistake. A
