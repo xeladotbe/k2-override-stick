@@ -142,10 +142,10 @@
 #     }
 #
 # === mesh_stable_tolerance ===
-#   A fresh mesh must read about 0 in the bed's middle (where Z was just
-#   homed), and the middle probed again after the mesh may differ by at most
-#   this. Otherwise the bed was still moving: the print uses that mesh, but
-#   it isn't cached. 0 = no check.
+#   The bed's middle must read about 0 right before a fresh mesh (where Z
+#   was just homed), and after the mesh it may differ by at most this
+#   (median of 3 probes each). Otherwise the bed was still moving: the print
+#   uses that mesh, but it isn't cached. 0 = no check.
 #   A K2_TUNE result replaces it, unless 0 (see tune_profile).
 #
 # variable_mesh_stable_tolerance: {

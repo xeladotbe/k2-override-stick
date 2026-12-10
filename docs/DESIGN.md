@@ -222,13 +222,29 @@ idle ─────────────── START_PRINT ─────�
      min, middle and max per axis), so they fit every K2 model; the middle is
      where stock `_HOME_Z` homes. They are probed right after the soak and the
      `G28 Z` (step 5), where the stock flow would calibrate: before every full
-     mesh in our flow (`calibrate`, ~30 s more) and as the check. A check that
+     mesh in our flow (`calibrate`, ~2 min more, see ADR-027 below) and as the check. A check that
      fails re-measures and its probes become the new reference, so that costs
      nothing extra. `_K2_MESH_VERIFY` keeps them as save_variables
      `k2_mesh_refs[profile]` (`[x, y, z]` each) only if the mesh is cached as
      stable; a moving bed or a mesh without probes (check off) drops the old
      reference. A passed check never replaces the reference, so it can't
-     creep along with the bed. Entries of profiles removed outside the stick
+     creep along with the bed. Since ADR-027 (2026-12-09) every round, the
+     reference and the check alike, probes each point 3 times in a row and
+     keeps the median (`_K2_MESH_PROBE`, ~4 s per probe, a round ~2 min
+     instead of ~40 s; the middle's 3 are also ADR-024's *before* probes). A
+     failed check's round is then a valid reference as it is. Single probes
+     scatter: Creality's `z_compensation` alone varies 0.010-0.033 (once
+     0.045/0.050). A single-probe reference kept such an outlier for every
+     later check of that cache, a failed check made the probe that failed it
+     the new reference, and the first real check (2026-12-09) failed on one
+     point by 0.001 with a mean of +0.001, where the old reference was ~0.03
+     off the 3 new probes. In a row, not 2 more after the round: the first
+     version did that, and on 7 of 9 points the 2 later probes read
+     0.006-0.026 lower than the round's, growing with the time between them,
+     while probes seconds apart agreed within 0.0025 raw (homing, after the
+     mesh, X345/Y345 4 s later). Three full rounds would have the same gap.
+     The check takes ~80 s longer than with single probes; in exchange a
+     stray probe neither fails it nor ends up in a reference. Entries of profiles removed outside the stick
      (Fluidd, `BED_MESH_PROFILE REMOVE=`) are dropped whenever `k2_mesh_refs`
      or `k2_mesh_uses` is written; until then they are never read, since a
      missing profile is measured again. Probed before the mesh rather than after it:
@@ -294,14 +310,26 @@ idle ─────────────── START_PRINT ─────�
    - `calibrate`: no profile yet; calibrated with `PROFILE=<name>`.
 
    Every full calibration in our flow (`calibrate`, and the check's
-   re-measure) goes through `_K2_CALIBRATE`: calibrate, probe the grid middle
-   again, `_K2_MESH_VERIFY`. Stock `_HOME_Z` homes at the middle of
-   `mesh_min`/`mesh_max`, which is that grid point (odd counts; even counts
-   skip the check). Creality's calibration probes the middle FIRST and spirals
-   outwards (log 2026-10-07: 175/175 at 10:31:45, last corner at 10:36:05), so
-   the mesh's middle only shows movement between homing and the mesh start
-   (*before*, settled ~0: +0.004, -0.005, -0.006); the probe after the mesh
-   minus it is the movement while the mesh was measured (*during*). Both within
+   re-measure) goes through `_K2_CALIBRATE`: calibrate, probe the middle 3
+   times, `_K2_MESH_VERIFY`. Stock `_HOME_Z` homes at the middle of
+   `mesh_min`/`mesh_max`, which is that grid point. Creality's calibration probes the middle FIRST and spirals
+   outwards (log 2026-10-07: 175/175 at 10:31:45, last corner at 10:36:05).
+   *before* is the middle right after homing (settled ~0), *during* the middle
+   after the mesh minus *before*: the movement while the mesh was measured.
+   Since ADR-024 (2026-12-09) both are the median of 3 `PROBE`s: the reference
+   round's 3 at the middle (ADR-027), and 3 after the mesh (4 probes
+   more than before, roughly 15 s per fresh mesh). Before, *before* was the
+   mesh's own middle and *during* one probe after it, which had two faults.
+   `PROBE` reads the middle ~0.015 higher than the mesh does (see "Reference
+   points"), so a settled bed showed +0.017 in 3 of 4 replayed meshes (~+0.008
+   Z for nothing). And one probe's `z_compensation` (Creality's correction
+   from the pressure curve, 0.015-0.033 otherwise) jumped to 0.045 on
+   2026-12-09: +0.040 reported, +0.020 applied, the user printed at +0.0075;
+   the raw values moved +0.015. prtouch_v3's `samples` didn't help (tests
+   2026-11-29/30), so these are separate probes, each from Z5 like the
+   reference round. Without the
+   reference round (check off, no `mesh_min`/`mesh_max`) *before* is still the
+   mesh's middle (odd counts; even counts skip the check). Both within
    `mesh_stable_tolerance` (0.03): cached as usual. Otherwise the bed was still
    moving (cold or half-warm start, or the soak skipped with resume): the print
    uses the mesh, `k2_mesh_uses` gets -1 (`_K2_PLAN` then plans `calibrate`,

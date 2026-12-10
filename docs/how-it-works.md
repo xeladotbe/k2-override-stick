@@ -43,7 +43,7 @@ flowchart TD
     meshq -->|"none yet, used mesh_max_uses times,<br/>or last measured on a moving bed"| full
 
     check -->|matches| load["Load the cached mesh"]
-    check -->|"bed changed"| full["Measure the full mesh,<br/>then probe the middle again"]
+    check -->|"bed changed"| full["Measure the full mesh,<br/>then probe the middle 3 times"]
 
     full --> moving{"Bed moved<br/>while measuring?"}
     moving -->|no| cache["Cache the mesh"]
@@ -108,12 +108,14 @@ instead of probing the whole bed.
 - **Reference points:** right before a mesh is measured, 9 points are probed
   (the corners, the middle of each edge and the bed middle, taken from
   `mesh_min`/`mesh_max` in `printer.cfg`, so they fit the K2, K2 Pro and K2 Plus).
-  They are saved with the mesh, if it gets cached. A full measurement takes about
-  30 seconds longer for that.
+  Each point is probed 3 times in a row and the middle value counts, so a single
+  stray probe never ends up in the reference. They are saved with the mesh, if it
+  gets cached. A full measurement takes about 2 minutes longer for that.
 - **Check:** before a cached mesh is loaded, the same 9 points are probed again
-  the same way (about 30 seconds) and compared with its reference points. If they
-  differ by more than `mesh_check_tolerance` on average, or any single point
-  does, the bed is measured again and the cache replaced (about 4.5 minutes).
+  the same way, 3 times each (about 2 minutes), and compared with its reference
+  points. If they differ by more than `mesh_check_tolerance` on average, or any
+  single point does, the bed is measured again and the cache replaced (about 4.5
+  minutes; the check's points become the new reference).
   This happens, for example, right after a long print, when the whole machine is
   warm (seen: 0.04–0.05 mm lower than after a short warm-up). Small prints skip
   the check. A mesh cached by a version before 0.8.0 has no reference points
@@ -127,13 +129,16 @@ instead of probing the whole bed.
 
 ### A bed that is still moving
 
-A fresh mesh is checked for bed movement. Its middle, measured first and right
-after Z was homed there, must read about 0, and the middle probed again after the
-mesh (about 4.5 minutes later) must not differ by more than
-`mesh_stable_tolerance`. Otherwise the bed was still rising or sinking (not
-soaked through, or the soak was skipped with Resume): the print goes ahead with
-that mesh, but it isn't cached, so the next print measures again. There is no
-second mesh.
+A fresh mesh is checked for bed movement. The bed middle is probed 3 times right
+before the mesh (with the reference points) and 3 times
+after it (about 4.5 minutes later). Each side counts with its middle value, so a
+single stray probe can't decide it (about 15 seconds more per fresh mesh). The
+middle right after Z was homed there must read about 0, and the middle after the
+mesh must not differ from it by more than `mesh_stable_tolerance`. Otherwise the
+bed was still rising or sinking (not soaked through, or the soak was skipped with
+Resume): the print goes ahead with that mesh, but it isn't cached, so the next
+print measures again. There is no second mesh. Without reference points (check
+off) the mesh's own middle stands in for the probes before it.
 
 The middle is probed first and printed last, and the bed keeps rising a little
 until the first layer. So `mesh_drift_correction` puts that part of the measured
