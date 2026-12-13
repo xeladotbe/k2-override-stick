@@ -27,7 +27,10 @@ temperature, so the result would never be used.
 5. The bed turns off, and the suggestions are printed and kept (`K2_STATUS` shows
    them again). There are two sets: **good** (shorter soak, the cache is used
    more often) and **best** (the bed has fully settled, strictest checks, more
-   re-measuring).
+   re-measuring). The line `Settling at minute ...` shows how far the corners
+   and the middle still moved at the end, next to the limits for "settled". If
+   a run stops at `MAX_MINUTES` not settled, it tells you whether it missed by a
+   little or the bed was still clearly moving.
 
 ### Using the results
 

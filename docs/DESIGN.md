@@ -518,7 +518,16 @@ hour would be wasted (2026-11-13). Nozzle off throughout: on
    chamber warming, ~0.002 mm/min on 2026-10-07) is harmless for a first
    layer, the shape is what the mesh must match. The first run judged the
    middle's absolute height instead and needed 41 min for a shape that was
-   final after ~25.
+   final after ~25. Both limits are `_K2_TUNE` variables (`settle_slope`,
+   `settle_rise`); the result stores how close the run came at its end
+   (`settle` = [corner slope, limit, middle rise, limit], -1 if too few rounds),
+   so a run that misses by noise shows up in `K2_STATUS`/`K2_REPORT`. Replayed
+   on another K2 Plus (100 °C, warped, a chamber heater cycling every ~13 min)
+   the 0.0075 slope ended its runs at 55 (the step rule: never in 120) and 50
+   min. A noise floor, max(0.0075, k x the scatter of the corner rounds), was
+   tried and dropped: on both beds the heat-up movement itself leaked into the
+   scatter estimate and raised the limit while the bed was still moving
+   (`devtools/tune_noise_floor.py`, 2026-12-13).
 3. `_K2_TUNE_FINAL` (blocking, ~20 min), the print start's mesh check five
    times over: `_K2_TUNE_ROUND` = `G28 Z` + `PROBE` at the 9 reference points,
    3x each in a row (same points, order and repeats as `_K2_MESH_PROBE`,
