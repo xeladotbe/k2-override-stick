@@ -90,10 +90,10 @@ Creality's full mesh before every print again.
 
 ## Known limitations
 
-- Developed and tested on the K2 Plus with firmware V1.1.6.4 and V1.1.7.0. Users
-  report it working on the K2 Plus with V1.1.8.01 and on the K2 Pro with V1.1.6.4
-  and V1.1.8.3. The K2 uses the same Klipper firmware family and might work, but
-  is untested; feedback is welcome. If the stock macros differ, the bootstrap
+- Developed and tested on the K2 Plus with firmware V1.1.6.4, V1.1.7.0 and
+  V1.1.8.0. Users report it working on the K2 Pro with V1.1.6.4 and V1.1.8.3.
+  The K2 uses the same Klipper firmware family and might work, but is untested;
+  feedback is welcome. If the stock macros differ, the bootstrap
   stops with a warning in the log and the printer stays stock.
 - Creality's calibration always overwrites the `default` mesh profile as well;
   that is firmware behavior.

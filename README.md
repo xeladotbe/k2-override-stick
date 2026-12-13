@@ -14,9 +14,9 @@ and the printer behaves like stock again.
   up, sets the mesh checks from that and can shorten the soak.
 
 > **Status: beta.** Developed and tested on a **K2 Plus** with firmware
-> **V1.1.6.4** and **V1.1.7.0**. Users report it working on the K2 Plus with
-> **V1.1.8.01** and on the **K2 Pro** with **V1.1.6.4** and **V1.1.8.3**. The K2
-> and other firmware versions may work but are untested.
+> **V1.1.6.4**, **V1.1.7.0** and **V1.1.8.0**. Users report it working on the
+> **K2 Pro** with **V1.1.6.4** and **V1.1.8.3**. The K2 and other firmware
+> versions may work but are untested.
 
 > **Use at your own risk.** This project changes the printer's Klipper
 > configuration and renames Creality's stock macros. It comes without any
