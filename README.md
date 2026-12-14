@@ -1,8 +1,16 @@
-# K2 Plus Override Stick
+# K2 Override Stick
 
-Klipper macro tweaks for the **Creality K2 Plus** that live on a USB stick, so
-they can be set up again after a firmware update or factory reset. Pull the stick
-and the printer behaves like stock again.
+[![Release](https://img.shields.io/github/v/release/xeladotbe/k2-override-stick?display_name=tag)](https://github.com/xeladotbe/k2-override-stick/releases)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Klipper](https://img.shields.io/badge/Klipper-macros-5a9e5a.svg)](https://www.klipper3d.org/)
+![Tested on K2 Plus](https://img.shields.io/badge/tested-K2%20Plus-00a1ff.svg)
+![Reported on K2 Pro](https://img.shields.io/badge/reported-K2%20Pro-7aa7c7.svg)
+[![Issues](https://img.shields.io/github/issues/xeladotbe/k2-override-stick.svg)](https://github.com/xeladotbe/k2-override-stick/issues)
+[![Discussions](https://img.shields.io/github/discussions/xeladotbe/k2-override-stick.svg)](https://github.com/xeladotbe/k2-override-stick/discussions)
+
+Klipper macro tweaks for the **Creality K2 series** (developed on the K2 Plus)
+that live on a USB stick, so they can be set up again after a firmware update or
+factory reset. Pull the stick and the printer behaves like stock again.
 
 - **Z-offset per material and build plate**, set in one file on the stick.
 - **Heat soak before the print.** The print is paused meanwhile, so cancelling
