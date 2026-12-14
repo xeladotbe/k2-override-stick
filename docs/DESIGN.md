@@ -694,8 +694,20 @@ setting that is also a `variable_` in the same file is merged slot by slot
 an error. The map is written out in full (every material and plate named), since
 `_K2_PLAN`'s fallbacks differ from the precedence for partial dicts (below).
 `custom/00_user_config.cfg` is regenerated from the parsed file when it has
-headings (comments are lost there), else copied byte for byte. The list of
-per-material settings in `user_config.py` must match `_K2_PLAN`'s `names`.
+headings (comments are lost there), else copied byte for byte.
+
+**The list of settings** (v0.9.0) is `_K2_SETTINGS.schema` in `00_defaults.cfg`,
+next to the defaults: per setting `per_material` (resolved by `_K2_PLAN`,
+allowed under any `[k2_settings ...]` heading and as `K2_<NAME>=`),
+`off_at_zero` (a 0 stays even where `K2_TUNE` suggests a value) or `choices`
+(one value for all prints, `[k2_settings default]` only); a setting with
+neither is advanced notation only (`screw_*`). `_K2_PLAN` and `user_config.py`
+(`Schema`, from the defaults file the bootstrap passes anyway) both read it;
+before, each kept its own copy of the names and `_K2_PLAN` its own
+`off_at_zero`. A new setting: an entry there, its default in `USER_CONFIG`, a
+`=== name ===` block in `00_user_config.advanced.example` and a mention in
+`docs/configuration.md` or `docs/tuning.md`; the local
+`devtools/check_settings.py` reports what is missing.
 
 **Filament profiles** (ADR-025/026, 2026-12-08/09). `MATERIAL=` is only the
 filament type, so two PETGs could only differ through `K2_FILAMENT_Z_OFFSET` in
