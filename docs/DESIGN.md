@@ -36,7 +36,8 @@ k2-override-stick/
 │   ├── 30_print_flow.cfg         # START_PRINT, soak, start sequence, Z-offset
 │   ├── 40_print_hooks.cfg        # END_PRINT, PRINT_PREPARE_CLEAR, RESUME_EXTERNAL_PROCESS, PRINT_TEMP_SET
 │   ├── 50_tune.cfg               # K2_TUNE: measures the bed, suggests soak and tolerances
-│   └── 60_screws.cfg             # K2_SCREWS_TILT: minutes per leveling screw
+│   ├── 60_screws.cfg             # K2_SCREWS_TILT: minutes per leveling screw
+│   └── 70_maintenance.cfg        # K2_MAINTENANCE: moves that spread fresh grease
 ├── LICENSE
 └── docs/DESIGN.md
 ```
@@ -624,6 +625,22 @@ There is no `[respond]` module, but `action_respond_info` emits the same
 opens a popup must be called after whatever it reports (`_K2_STATUS_REPORT`
 opens it, each `_K2_TUNE_REPORT POPUP=1` adds its lines, `_K2_PROMPT_SHOW`
 adds Close and shows it). Close runs `_K2_PROMPT_CLOSE` (`action:prompt_end`).
+
+## K2_MAINTENANCE
+
+`70_maintenance.cfg` (ADR-030, #12). Creality's maintenance menu only reminds
+to lubricate (`MAINTENANCE_ITEM_PARAM`, 500 h) and moves nothing. The moves
+are the ones the user ran by hand on 2026-12-14 after a squeak during
+`K2_TUNE`, a week after cleaning and greasing: bed down (Z 350), 5 laps around
+5..345 at F6000, both diagonals, head to the middle, 3x Z 5 <-> 350 at F600,
+about 5 minutes. The macro takes the limits from `toolhead.axis_minimum/maximum`
+(XY 5 mm inside the larger of 0 and the minimum, Z top 10 mm below the maximum
+like Creality's `zmax_safe_pox_diff`), so on the K2 Plus it runs 5..347.5 /
+5..347 and Z 5..350, and a K2 Pro gets its own travel. Refuses like
+`K2_SCREWS_TILT` (print, `_K2` not idle, `K2_TUNE` state not idle); no state of
+its own: the macro holds the G-code queue until it is done. `G28` only if not
+homed. The moves run inside `SAVE_GCODE_STATE`/`RESTORE_GCODE_STATE` (G90).
+The end message is a separate macro so it renders after `M400`.
 
 ## Hooks into the stock macros
 

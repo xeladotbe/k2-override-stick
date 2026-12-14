@@ -15,3 +15,4 @@ Type these in the Fluidd/Mainsail console:
 | `K2_TUNE_STOP` | Cancels a running `K2_TUNE` (not during its final part, about 20 minutes of mesh, checks and homing). |
 | `K2_FILAMENT_Z_OFFSET Z=0.045` | Sets this print's Z-offset, keeping a fresh mesh's drift correction (meant for the filament profile's start G-code, see [Z-offset in the filament profile](configuration.md#z-offset-in-the-filament-profile)). |
 | `K2_SCREWS_TILT` | Tells you how far to turn each bed leveling screw (see [Leveling the bed screws](tuning.md#leveling-the-bed-screws)). |
+| `K2_MAINTENANCE` | Run after cleaning and greasing the rods, rails and lead screws: lowers the bed, drives the toolhead 5 times around the whole bed plus both diagonals, centers it and moves Z 3 times over almost its full travel, which spreads the fresh grease (about 5 minutes on the K2 Plus). Homes first if needed. `ROUNDS=` sets the number of laps (1 to 20). Not during a print or a `K2_TUNE` run. |
