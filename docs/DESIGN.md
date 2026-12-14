@@ -31,7 +31,7 @@ k2-override-stick/
 │   ├── 00_user_config.cfg.example  # template for the above: [k2_settings] headings
 │   ├── 00_user_config.advanced.example  # all settings in the variable_ notation, as comments
 │   ├── 00_version.cfg            # _K2_VERSION: 'dev', the release workflow writes "<tag> (<commit>)" into the zip
-│   ├── 10_print_plan.cfg         # _K2_PLAN
+│   ├── 10_print_plan.cfg         # _K2_RESOLVE (settings), _K2_PLAN (the print)
 │   ├── 20_bed_mesh.cfg           # BED_MESH_CALIBRATE / BED_MESH_CALIBRATE_START_PRINT hooks, K2_CLEAR_MESH_CACHE
 │   ├── 30_print_flow.cfg         # START_PRINT, soak, start sequence, Z-offset
 │   ├── 40_print_hooks.cfg        # END_PRINT, PRINT_PREPARE_CLEAR, RESUME_EXTERNAL_PROCESS, PRINT_TEMP_SET
@@ -165,8 +165,23 @@ Bootstrap logs through `logger` only: `logread | grep k2-overrides`.
 
 ## How a print runs
 
-All per-print state is in one macro, `_K2` (`00_state.cfg`): `plan` (written
-once by `_K2_PLAN`, only read afterwards) and `phase`:
+Per-print state lives in `00_state.cfg`, split by how long it lives (v0.9.0;
+before, all of it sat in `_K2` and two places reset it, so a forgotten line
+carried a value into the next print):
+
+- `_K2`: one print, cleared by `_K2_RESET`: `phase`, `plan` (written once by
+  `_K2_PLAN`, only read afterwards), `idle_orig`, `mesh_shift`, `filament_z`.
+- `_K2_JOB`: the app's marks while it prepares a job (`prepared`,
+  `fresh_mesh`, `fresh_mesh_temp`), cleared by `_K2_JOB_CLEAR` when our
+  `START_PRINT` consumes them or the print ends.
+- `_K2_SOAK`: one soak (`wait_left`, `end`, `left`, `minute`, `probes`,
+  `corners`, `dynamic`, `waited`, `cut`), reset by `_K2_SOAK_RESET` in
+  `_K2_BEGIN`; `waited` and `cut` stay readable after the print.
+- `_K2_CHECK`: one reference or check round (`points`, `reps`, `mids`), reset
+  in `20_bed_mesh.cfg` when a round starts.
+- `_K2_RESOLVE`: the last resolved settings (`settings`, `tune`), see below.
+
+`phase`:
 
 ```
 idle ─(app's Print Calibration)─> app_mesh ─┐
@@ -175,19 +190,25 @@ idle ─────────────── START_PRINT ─────�
 ```
 
 1. **`START_PRINT`** (stock renamed to `START_PRINT_STOCK`): with the stick off
-   it runs the stock macro. Otherwise `_K2_PLAN {rawparams}`, then
-   `_K2_BEGIN`. Klipper renders each line only when it is dispatched, so the
-   second line already sees the plan; that is how "return values" work here.
-2. **`_K2_PLAN`** (`10_print_plan.cfg`) decides everything once: validates
-   `MATERIAL`/`BED_TYPE` and the `K2_*` params, resolves the settings, the bed
-   temperatures, whether the print is small (shoelace area over the
+   it runs the stock macro. Otherwise `_K2_RESOLVE {rawparams}`, `_K2_PLAN
+   {rawparams}`, then `_K2_BEGIN`. Klipper renders each line only when it is
+   dispatched, so each line already sees what the one before wrote; that is how
+   "return values" work here.
+2. **`_K2_RESOLVE`** (`10_print_plan.cfg`) validates `MATERIAL`/`BED_TYPE`/
+   `FILAMENT_PROFILE` and the `K2_*` params, resolves every setting and the bed
+   temperatures into `_K2_RESOLVE.settings` and reports parameter errors;
+   nothing else. `K2_STATUS`, `K2_REPORT` and `APPLY_MATERIAL_Z_OFFSET` with
+   `MATERIAL=` call only this (`RESOLVED=1` makes their second macro read it):
+   before v0.9.0 they ran the whole plan, which overwrote `_K2.plan`, printed a
+   `Plan:` line for a print that didn't exist and stored `k2_tune_missing`.
+   **`_K2_PLAN`** then decides the print from those settings: whether the print is small (shoelace area over the
    `exclude_object` polygons against the probed area from `[bed_mesh]`
    `mesh_min`/`mesh_max`; if that can't be read, no print counts as small,
    with a warning, since a guessed bed size would skip soaks on a smaller
    bed; the app emits
    `EXCLUDE_OBJECT_DEFINE` before `START_PRINT`), the mesh profile
    `bed_mesh_<bed>c_<chamber>c_<plate>`, the mesh action and the soak:
-   - `stock`: the app measured while preparing this job (`_K2.fresh_mesh`,
+   - `stock`: the app measured while preparing this job (`_K2_JOB.fresh_mesh`,
      see Firmware behavior), or phase `app_mesh` on older firmware; no
      mesh step, no soak.
    - `adaptive`: small print with `small_print_adaptive_mesh: 1`; calibration
@@ -302,7 +323,7 @@ idle ─────────────── START_PRINT ─────�
      file, profile, mean, max, spread, result; entries from before 2026-11-15
      hold the old shape there, and may read `shift`; since 0.8.0 also the
      points `[x, y, probed - reference]` and the soak `[really, planned]` in
-     minutes, from `_K2.soak_waited`, which `_K2_FINISH_WAIT` sets) for
+     minutes, from `_K2_SOAK.waited`, which `_K2_FINISH_WAIT` sets) for
      `K2_STATUS` and `K2_REPORT`, because the console buffer is gone within
      minutes on this firmware. `K2_REPORT` prints them with the printer.cfg
      values the stick depends on, the resolved settings and K2_TUNE's core
@@ -358,19 +379,19 @@ idle ─────────────── START_PRINT ─────�
    `_K2_TICK`. Without a soak it goes straight to `_K2_CONTINUE`.
 4. **`_K2_TICK`** (`delayed_gcode`, every second): `heating` until the bed is
    within 1 °C of the target, then `soaking` runs until the clock time
-   `_K2.soak_end` (`toolhead.estimated_print_time` + `soak_s`), with one line
+   `_K2_SOAK.end` (`toolhead.estimated_print_time` + `soak_s`), with one line
    per minute. The soak used to count ticks instead, but a tick is only re-armed
    one second *after* the previous one finished: a soak minute measured 63 s on
    hardware, 85 s with a corner probe round, so a 15-minute soak ran about 16.2
    and the mm/min rates were computed against minutes that were too long
-   (2026-11-13). `_K2.soak_minute` holds the next minute still to
+   (2026-11-13). `_K2_SOAK.minute` holds the next minute still to
    report or probe, so a minute whose boundary passed during a long tick is
    handled once and never twice. `_K2_SOAK_EVAL` ends the soak early by setting
    `soak_end` to 0; `soak_left` is kept up to date for the console only.
    Then `_K2_FINISH_WAIT` (stops the tick, restores `idle_timeout`, runs
    `_K2_CONTINUE`, re-saves `PAUSE_STATE`) and `RESUME_BASE`. A resume pressed
    during the wait runs `_K2_FINISH_WAIT` early (see hooks) and sets
-   `_K2.soak_cut` (ADR-022, 2026-12-09). With the "newest measurement wins"
+   `_K2_SOAK.cut` (ADR-022, 2026-12-09). With the "newest measurement wins"
    rule a cut-short soak replaced the settled cache and its reference with a
    transitional state, which the next normal print threw away again (8 Dec:
    cut after ~0 min, check off by 0.069, re-measured and cached). Now a check
@@ -387,7 +408,7 @@ idle ─────────────── START_PRINT ─────�
 
    Two conditions have to hold before `soaking` starts, and both are *polled*
    once a second instead of waited for, so a cancel still lands within a
-   second. They share one budget, `_K2.wait_left` (10 min, set by `_K2_BEGIN`),
+   second. They share one budget, `_K2_SOAK.wait_left` (10 min, set by `_K2_BEGIN`),
    with a line per minute naming what is missing; when it runs out the soak
    starts anyway with a warning, rather than holding the print indefinitely:
 
@@ -403,7 +424,7 @@ idle ─────────────── START_PRINT ─────�
      blocked it for up to a minute and a cancel had to wait that long, against
      the promise of ~1 s (2026-11-13). The `G28` before the first
      probe still blocks, but only for its own duration.
-   **Dynamic soak** (`soak_stable_mm_per_min` > 0, `_K2.soak_dynamic`). On
+   **Dynamic soak** (`soak_stable_mm_per_min` > 0, `_K2_SOAK.dynamic`). On
    2026-10-07 (`K2_TUNE`, cold start, 70 °C, 5 mm aluminium plate) the middle
    rose ~0.003 mm/min for the first 5 minutes and ~0.01 mm/min 10–20 minutes
    in, with a second quiet spell at 6-8 minutes. A short window (2 minutes
@@ -648,11 +669,11 @@ The end message is a separate macro so it renders after `M400`.
 |---|---|---|
 | `START_PRINT` | section renamed (migration 1) | entry point |
 | `BED_MESH_CALIBRATE` | `rename_existing` (real built-in) | follows the plan only in phase `starting` **and** while `print_stats` says a print is running or paused; a manual `G29` or the app's calibration always calibrates normally, and so does leveling from the display after a print died with the phase left behind (2026-11-13) |
-| `BED_MESH_CALIBRATE_START_PRINT` | renamed (migration 1) | older firmware's app calls it for "Print Calibration" (before `START_PRINT`); sets phase `app_mesh`, runs stock, so `START_PRINT` skips its mesh step. Current firmware uses `G29` instead, detected via `_K2.fresh_mesh` (see Firmware behavior) |
+| `BED_MESH_CALIBRATE_START_PRINT` | renamed (migration 1) | older firmware's app calls it for "Print Calibration" (before `START_PRINT`); sets phase `app_mesh`, runs stock, so `START_PRINT` skips its mesh step. Current firmware uses `G29` instead, detected via `_K2_JOB.fresh_mesh` (see Firmware behavior) |
 | `END_PRINT` | renamed (migration 1) | stock `CANCEL_PRINT` calls it first, so it also sees a cancel |
 | `PRINT_PREPARE_CLEAR` | renamed (migration 1) | `END_PRINT_STOCK`, `MOTOR_CANCEL_PRINT` (bypasses `END_PRINT`; probably Creality's cancel on motor/collision errors) and `START_PRINT_STOCK` call it; outside phase `starting` it means the print ended or was aborted → `_K2_RESET`. Safety net for every abort path that skips `END_PRINT`: an armed soak timer would otherwise later run the whole start sequence on an idle printer |
 | `RESUME_EXTERNAL_PROCESS` | renamed (migration 1) | stock `RESUME` (touchscreen, slicer, Moonraker) runs it before `RESUME_BASE`. During the soak wait it runs `_K2_FINISH_WAIT` (start sequence) instead of the stock part, so `RESUME_BASE` then continues a fully started print: resume = skip the rest of the soak. While our print runs unpaused (resume pressed during the start sequence, queued behind it) it skips the stock part, which would otherwise extrude ~80 mm. Phase `starting` **and still paused** means the start sequence died on an error inside the tick (Klipper only aborts that script, see below): resume then runs `_K2_FINISH_WAIT` again, i.e. one more attempt, and says so. Before, that case fell through to the stock part and `RESUME_BASE`, so the file printed on without the rest of the sequence and without the Z-offset (2026-11-13). A repeated failure leaves the print paused again, so the user can retry or cancel. Otherwise stock. An earlier version raised an error to block the resume: the touchscreen and the slicer then showed a spinner with no controls until the soak ended, since they wait for `RESUME_BASE`'s confirmation (`key602`) |
-| `PRINT_TEMP_SET` | renamed (migration 1) | the app calls it only while preparing a print job, before its own calibration; sets `_K2.job_prepared` so that calibration marks a fresh mesh (see Firmware behavior) |
+| `PRINT_TEMP_SET` | renamed (migration 1) | the app calls it only while preparing a print job, before its own calibration; sets `_K2_JOB.prepared` so that calibration marks a fresh mesh (see Firmware behavior) |
 
 `CANCEL_PRINT` and `RESUME` can't be hooked themselves: see
 [`rename_existing` and renamed sections](#rename_existing-and-renamed-sections).
@@ -773,9 +794,9 @@ Before, `tune_profile` switched a check the user had turned off back on (2026-11
 *is* 0, so a config 0 can't be told from an unset value. Results saved before
 the tiers existed
 count as *best*. A missing result or an unknown value gets a console line and
-the config values; a missing temperature is also added to save_variables
-`k2_tune_missing` (`K2_STATUS` lists it, `K2_TUNE` for that temperature removes
-it).
+the config values; a missing temperature at a real print is also added to
+save_variables `k2_tune_missing` (`K2_STATUS` lists it, `K2_TUNE` for that
+temperature removes it).
 
 Then the `K2_*` params from the `START_PRINT` line win, most specific last:
 `K2_<NAME>` < `K2_<NAME>_<M>` < `K2_<NAME>_<M>_<B>` < `K2_<NAME>_<M>_<P>` <
@@ -936,7 +957,7 @@ with soak + 120 s and the heaters switched off mid-soak.
   display, the desktop app, the phone app or Fluidd, and leveling from the
   display (which runs the `G29` macro as `G29 BED_TEMP=0`, i.e. at 50 °C).
 - Hence the job mark: our `PRINT_TEMP_SET` sets
-  `_K2.job_prepared`; the `BED_MESH_CALIBRATE` hook sets `_K2.fresh_mesh` and
+  `_K2_JOB.prepared`; the `BED_MESH_CALIBRATE` hook sets `_K2_JOB.fresh_mesh` and
   `fresh_mesh_temp` (bed target) after a calibration outside our flow only while
   it is set. The next print keeps that mesh (no soak, no cache) only if it runs
   at that bed temperature (its own `BED_TEMP`, or the mesh temperature raised to
