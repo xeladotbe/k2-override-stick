@@ -71,7 +71,10 @@ run `FIRMWARE_RESTART`.
 and check that the six `_STOCK` names from step 3 are still there,
 `printer.cfg` for the include from step 4 and `forced_leveling` from step 6. If the update restored Creality's
 files, redo those steps. Otherwise the print stops with
-`Unknown command "START_PRINT_STOCK"`.
+`Unknown command "START_PRINT_STOCK"`. The update to V1.1.8.0 also deleted
+`custom/.variables.cfg` (`K2_TUNE` results, mesh cache records): save it before
+an update and put it back afterwards, then `FIRMWARE_RESTART`. The stick
+installation does this on its own.
 
 **Uninstalling:** run `K2_CLEAR_MESH_CACHE` in the console, remove the
 include from `printer.cfg`, rename the six sections back (or restore your

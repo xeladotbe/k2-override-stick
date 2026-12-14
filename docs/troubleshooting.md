@@ -19,7 +19,7 @@ firmware version.
 | The log says `A print is running` | The bootstrap changes nothing during a print, since its Klipper restart would end it. Plug the stick in again afterwards, or add `-f` to run it anyway (a Klipper that has shut down doesn't count as printing). |
 | Klipper shows an error after plugging in | The log shows `Klipper not ready after restart: ...` with the reason; `klippy.log` (Fluidd → logs) has the details. To get back to stock quickly, see [Uninstalling](#uninstalling). |
 | `Unknown command ..._STOCK` | A stock macro wasn't renamed, e.g. a firmware update restored Creality's `gcode_macro.cfg`. Stick installation: run `ssh root@<printer-ip> "rm /mnt/UDISK/.k2-overrides/version"` and the bootstrap again. [Manual installation](manual-installation.md): redo step 3. |
-| Something behaves oddly after a firmware update | Stick installation: [uninstall completely](#uninstalling), then run the bootstrap again ([quick start, step 2](quick-start.md#2-plug-it-in-and-run-the-bootstrap-once)). That rebuilds everything from scratch, but the cached meshes and `K2_TUNE` results are gone. |
+| Something behaves oddly after a firmware update | Stick installation: [uninstall completely](#uninstalling), then run the bootstrap again ([quick start, step 2](quick-start.md#2-plug-it-in-and-run-the-bootstrap-once)). That rebuilds everything from scratch, but the cached meshes and `K2_TUNE` results are gone (the uninstall deletes their backup too). |
 
 ## Settings and prints
 
@@ -66,6 +66,15 @@ bootstrap ran once.
   ([quick start, step 2](quick-start.md#2-plug-it-in-and-run-the-bootstrap-once)).
 
 Cached meshes that are gone get measured again on the first prints.
+
+The update to V1.1.8.0 deleted `custom/.variables.cfg`, which holds the
+`K2_TUNE` results and the mesh cache records. The bootstrap therefore keeps a
+copy of it, on the printer and as `.variables.cfg.bak` in the stick's
+`k2-overrides` folder, refreshed at every restart and plug-in. If the file has
+lost our data, the bootstrap puts the copy back and says so in the console. A
+`K2_TUNE` run after the last restart or plug-in isn't in the copy yet. A manual
+installation has no copy: save `custom/.variables.cfg` before a firmware update
+(in Fluidd, enable hidden files to see it).
 
 ## Uninstalling
 

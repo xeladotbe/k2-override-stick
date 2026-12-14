@@ -117,6 +117,45 @@ fi
 
 CHANGED=0
 
+# Our save_variables (K2_TUNE results, mesh cache records). Firmware V1.1.8.0
+# deleted the file (#11). Klipper writes a new one right at startup
+# (_K2_MIGRATE, SET_OVERRIDE_ACTIVE), so "lost" means none of our data in it.
+# Then the backup of the last run comes back, the printer's own copy first (a
+# stick may have been used on another printer). Not with PRINT_UNKNOWN: without
+# the restart below, Klipper would write its own variables over it.
+VARS_FILE="$CUSTOM_DIR/.variables.cfg"
+VARS_BACKUP="$CACHE_DIR/variables.cfg.bak"
+VARS_STICK_BACKUP="$STICK_ROOT/.variables.cfg.bak"
+VARS_RESTORED=""
+
+has_k2_data() {
+    grep -qE '^k2_(tune|tune_runs|tune_missing|mesh_refs|mesh_checks|mesh_uses)[[:space:]]*=' "$1" 2>/dev/null
+}
+
+if [ "$PRINT_UNKNOWN" = "0" ] && ! has_k2_data "$VARS_FILE"; then
+    for b in "$VARS_BACKUP" "$VARS_STICK_BACKUP"; do
+        if has_k2_data "$b"; then
+            cp "$b" "$VARS_FILE.tmp"
+            mv "$VARS_FILE.tmp" "$VARS_FILE"
+            VARS_RESTORED=$([ "$b" = "$VARS_BACKUP" ] && echo printer || echo stick)
+            CHANGED=1
+            logger -t k2-overrides "custom/.variables.cfg had none of our data (firmware update?), restored $b"
+            break
+        fi
+    done
+fi
+
+if has_k2_data "$VARS_FILE"; then
+    if ! cmp -s "$VARS_FILE" "$VARS_BACKUP"; then
+        cp "$VARS_FILE" "$VARS_BACKUP.tmp"
+        mv "$VARS_BACKUP.tmp" "$VARS_BACKUP"
+    fi
+    if ! cmp -s "$VARS_FILE" "$VARS_STICK_BACKUP"; then
+        { cp "$VARS_FILE" "$VARS_STICK_BACKUP.tmp" && mv "$VARS_STICK_BACKUP.tmp" "$VARS_STICK_BACKUP"; } 2>/dev/null \
+            || logger -t k2-overrides "WARNING: could not back up .variables.cfg to the stick"
+    fi
+fi
+
 # Our .cfg files on the stick, in include order. Two kinds are left out, see
 # skipped_cfg_reason: they are not copied, not included and not kept in
 # custom/. Silent here, since this runs several times; warned about once below.
@@ -455,4 +494,7 @@ fi
 gcode_call "SET_OVERRIDE_ACTIVE VALUE=1"
 # Shows a rejected user config in the console and K2_STATUS; without REJECTED= it clears that.
 gcode_call "_K2_USER_CONFIG_CHECK${REJECTED:+ REJECTED='$REJECTED'}"
+if [ -n "$VARS_RESTORED" ]; then
+    gcode_call "_K2_DATA_RESTORED FROM=$VARS_RESTORED"
+fi
 logger -t k2-overrides "Overrides active"

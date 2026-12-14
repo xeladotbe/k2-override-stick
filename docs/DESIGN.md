@@ -101,6 +101,19 @@ or `teardown.sh` (no stick).
    whenever it has no `_STOCK` section of ours (first run, or after a firmware
    update replaced it); in that case the migrations are replayed from 0 even if
    the version file survived.
+
+   Then the save_variables (#11, v0.9.0): V1.1.8.0 deleted
+   `custom/.variables.cfg`. Klipper writes a new one right at startup
+   (`_K2_MIGRATE`, `SET_OVERRIDE_ACTIVE`), so a missing file can't be the sign;
+   the sign is that none of our data keys (`k2_tune*`, `k2_mesh_*`) are in it.
+   Then `.k2-overrides/variables.cfg.bak` comes back, or if that is gone too
+   `.variables.cfg.bak` on the stick; the printer's copy first, since a stick
+   may have been used on another printer. That forces the restart in step 11,
+   and `_K2_DATA_RESTORED` says so in the console (an older format is then
+   migrated, see Data migrations below). Not with Moonraker silent
+   (`PRINT_UNKNOWN`): without the restart Klipper would write its in-memory
+   variables over the file. A file with our data is copied to both places
+   whenever it differs, so the backup is as old as the last bootstrap run.
 5. Checks that `gcode_macro.cfg` has a section for each of the six macros we
    redefine, either under its own name or already as `X_STOCK`. If one is
    missing, nothing is written, the run ends with an error, and an include of
@@ -159,7 +172,9 @@ print): triggers first, so a plugged-in stick can't set things up again, then
 `K2_CLEAR_MESH_CACHE` while our macros are still loaded, then every
 `[gcode_macro X_STOCK]` back to `X` (rather than restoring the `.orig` backup,
 which may predate a firmware update), the manifest's includes and files,
-`.variables.cfg`, `.k2-overrides/`, and a `FIRMWARE_RESTART`.
+`.variables.cfg`, `.k2-overrides/`, the stick's `.variables.cfg.bak` (if it
+was started from the stick; a reinstall would otherwise restore it), and a
+`FIRMWARE_RESTART`.
 
 Bootstrap logs through `logger` only: `logread | grep k2-overrides`.
 
@@ -170,7 +185,7 @@ in the macros rather than the bootstrap, so a manual install gets them too. It
 runs `_K2_DATA_<n>` for every number above `k2_data_version`, then saves the
 latest. Same rule as above: a shipped number is never redefined. Each one is a
 no-op on data that doesn't have the old format, so empty data (fresh install,
-or a file the firmware update deleted, see #11) just gets the version, and a
+or a file the firmware update deleted and no backup restored) just gets the version, and a
 migration that dies halfway is simply replayed at the next start. Data with a
 higher version than the stick knows (an older stick plugged in again) gives a
 warning and stays untouched. Old formats are converted once here instead of

@@ -4,11 +4,12 @@
 #   ssh root@<printer-ip> "sh /mnt/exUDISK/k2-overrides/scripts/uninstall.sh"
 
 # Run from a private copy in /tmp, like bootstrap.sh (keeps the stick unmountable).
+# K2_UNINSTALL_COPY: the folder it was started from (on the stick: its data backup goes too).
 if [ -z "$K2_UNINSTALL_COPY" ]; then
     run_dir="/tmp/k2-overrides-run.$$"
     mkdir -p "$run_dir"
     cp -r "$(cd "$(dirname "$0")" && pwd)/." "$run_dir/"
-    K2_UNINSTALL_COPY=1 exec sh "$run_dir/uninstall.sh" "$@"
+    K2_UNINSTALL_COPY="$(cd "$(dirname "$0")/.." && pwd)" exec sh "$run_dir/uninstall.sh" "$@"
 fi
 
 CONFIG_DIR="/mnt/UDISK/printer_data/config"
@@ -83,6 +84,12 @@ rmdir "$CUSTOM_DIR/hooks" 2>/dev/null || true
 rm -f "$CUSTOM_DIR/.variables.cfg"
 rm -rf "$CACHE_DIR"
 log "Uninstall: removed the includes and config files"
+
+# The bootstrap's backup of .variables.cfg on the stick, else a reinstall would restore it.
+if [ -f "$K2_UNINSTALL_COPY/.variables.cfg.bak" ]; then
+    rm -f "$K2_UNINSTALL_COPY/.variables.cfg.bak"
+    log "Uninstall: removed the data backup on the stick"
+fi
 
 # 5. Load the stock configuration.
 http_post "/printer/firmware_restart" "{}"
