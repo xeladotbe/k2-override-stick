@@ -163,6 +163,23 @@ which may predate a firmware update), the manifest's includes and files,
 
 Bootstrap logs through `logger` only: `logread | grep k2-overrides`.
 
+**Data migrations** (v0.9.0) are a second numbering, separate from the
+bootstrap's: they change what the macros saved in `.variables.cfg`, not the
+stock config. `[delayed_gcode _K2_MIGRATE]` runs one second after every start,
+in the macros rather than the bootstrap, so a manual install gets them too. It
+runs `_K2_DATA_<n>` for every number above `k2_data_version`, then saves the
+latest. Same rule as above: a shipped number is never redefined. Each one is a
+no-op on data that doesn't have the old format, so empty data (fresh install,
+or a file the firmware update deleted, see #11) just gets the version, and a
+migration that dies halfway is simply replayed at the next start. Data with a
+higher version than the stick knows (an older stick plugged in again) gives a
+warning and stays untouched. Old formats are converted once here instead of
+being handled wherever the data is read.
+
+| # | Changed |
+|---|---|
+| 1 | `k2_tune` results from before the two tiers (v0.8.0): the flat `rec` becomes `rec.best` |
+
 ## How a print runs
 
 Per-print state lives in `00_state.cfg`, split by how long it lives (v0.9.0;
@@ -575,8 +592,8 @@ corner against the middle stays within *band* of its final value and the whole b
 its neighbours 5 minutes before and after (the last one with the one before)
 since 2026-12-09, for the same noise as above: *good* 0.02 / 0.004 mm/min with
 looser tolerances (cache used more often), *best* 0.01 / 0.003 with
-tolerances close to what was measured. Older saved results without tiers are
-shown as *best*.
+tolerances close to what was measured. Older saved results without tiers
+became *best* through data migration 1 (see "Stick, bootstrap and boot").
 - `mesh_stable_tolerance`: max(0.03 / 0.02, 3x / 2x (worst |middle| of the
   homing repeats and the mesh middle + noise)).
 - Check points (since 2026-12-02): rounds 2-5 against round 1, `PROBE`
