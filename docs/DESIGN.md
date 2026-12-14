@@ -219,7 +219,7 @@ idle ─────────────── START_PRINT ─────�
      real change could hide behind the offset. `PROBE` against `PROBE` on the
      same path has no such offset: the other K2 Plus repeated its 9 points
      within 0.006 on average (max 0.0105) over three rounds.
-     The points come from `[bed_mesh]` `mesh_min`/`mesh_max` (`_K2_MESH_POINTS`:
+     The points come from `[bed_mesh]` `mesh_min`/`mesh_max` (`_K2_BED`:
      min, middle and max per axis), so they fit every K2 model; the middle is
      where stock `_HOME_Z` homes. They are probed right after the soak and the
      `G28 Z` (step 5), where the stock flow would calibrate: before every full
@@ -971,6 +971,20 @@ macro halts Klipper at load.
 
 Code style: at most four comment lines per macro, blank lines between logical
 blocks inside `gcode:`, reasoning goes into this file.
+
+Shared building blocks (`20_bed_mesh.cfg`), so every probing macro uses the
+same points, order and moves:
+
+- `_K2_BED` holds the bed geometry from `[bed_mesh]` `mesh_min`/`mesh_max`:
+  `mid`, `corners` (front left, front right, back left, back right), `edges`
+  (front, left, right, back middle), the 9 reference `points` and `area`;
+  `known` is 0 without `mesh_min`/`mesh_max` (`mid` then 175/175). The
+  `[delayed_gcode] _K2_BED_INIT` fills it once, a second after Klipper is
+  ready: `printer.cfg` can't change without a restart, and a macro that read
+  it via a helper macro wouldn't see the result in its own render (Klipper
+  renders the whole template before running any line).
+- `_K2_PROBE_AT X= Y=`: lift to Z5, move, `PROBE`. The caller records
+  `printer.probe.last_z_result` in the next line with its own `_REC` macro.
 
 Commits follow Conventional Commits (`feat(scope): ...`, `fix`, `docs`, ...):
 the release notes are built from them.
