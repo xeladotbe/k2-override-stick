@@ -66,6 +66,7 @@ run `FIRMWARE_RESTART`.
 
 **New version:** upload the new `.cfg` files over the old ones (not your
 `00_user_config.cfg`) and run `FIRMWARE_RESTART`. Check the release notes for renamed macros.
+A [pre-release](troubleshooting.md#trying-a-pre-release) goes on and off the same way.
 
 **After every firmware update:** before the next print, open `gcode_macro.cfg`
 and check that the six `_STOCK` names from step 3 are still there,

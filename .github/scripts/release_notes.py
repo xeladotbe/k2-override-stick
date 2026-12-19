@@ -1,6 +1,9 @@
 """Release notes for a tag (stdout): the annotated tag's message first (upgrade notes the commits can't tell), then the
 Conventional Commits since the previous tag, grouped by type, then the usual upgrade steps.
 
+A tag with a hyphen (v0.9.0-beta.1) is a pre-release, its notes start with a hint that says so. A final version lists
+everything since the last final one, also what its pre-releases already had.
+
 Usage: release_notes.py <tag>   (a tag that doesn't exist yet previews HEAD under that name)
 """
 import os
@@ -20,10 +23,18 @@ def git(*args):
 
 def main():
     tag = sys.argv[1]
+    prerelease = '-' in tag
+    url = 'https://github.com/' + os.environ.get('GITHUB_REPOSITORY', 'xeladotbe/k2-override-stick')
     exists = git('rev-parse', '-q', '--verify', 'refs/tags/' + tag).strip() != ''
     end = tag if exists else 'HEAD'
-    prev = git('describe', '--tags', '--abbrev=0', end + '^').strip()
+    finals_only = [] if prerelease else ['--exclude=*-*']
+    prev = git('describe', '--tags', '--abbrev=0', *finals_only, end + '^').strip()
     out = []
+
+    if prerelease:
+        out += ['> **Pre-release for testing.** For everyday printing take the [latest final version]'
+                '(%s/releases/latest). The [docs for this version](%s/tree/%s/docs) also say [how to go back]'
+                '(%s/blob/%s/docs/troubleshooting.md#trying-a-pre-release).' % (url, url, tag, url, tag), '']
 
     if exists and git('cat-file', '-t', tag).strip() == 'tag':
         message = git('tag', '-l', '--format=%(contents)', tag).strip()
@@ -55,9 +66,8 @@ def main():
             '**Manual install:** upload all `.cfg` files from `k2-overrides.zip` (new files included, '
             '`k2_overrides.cfg` includes every one of them), then run `FIRMWARE_RESTART`.']
 
-    repo = os.environ.get('GITHUB_REPOSITORY', 'xeladotbe/k2-override-stick')
     if prev:
-        out += ['', 'Full diff: https://github.com/%s/compare/%s...%s' % (repo, prev, tag)]
+        out += ['', 'Full diff: %s/compare/%s...%s' % (url, prev, tag)]
 
     sys.stdout.reconfigure(encoding='utf-8')
     print('\n'.join(out))

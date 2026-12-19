@@ -19,7 +19,7 @@ From the download to the first print. No stick or SSH? See
 
 1. Download
    [`k2-overrides.zip`](https://github.com/xeladotbe/k2-override-stick/releases/latest/download/k2-overrides.zip)
-   from the latest [release](https://github.com/xeladotbe/k2-override-stick/releases)
+   from the latest [release](https://github.com/xeladotbe/k2-override-stick/releases/latest)
    and unpack it.
 2. Copy the `k2-overrides` folder to the **root** of the stick. Keep the name:
    that is how the printer recognizes the stick.

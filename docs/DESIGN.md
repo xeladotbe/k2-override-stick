@@ -1011,3 +1011,12 @@ a user's report then says exactly what they run).
 Preview the notes locally with `python .github/scripts/release_notes.py
 v0.4.0` before the tag exists. The workflow builds the ZIP itself: a release
 created by its token wouldn't trigger a second workflow.
+
+Pre-releases: a tag with a hyphen, e.g. `v0.9.0-beta.1`. The workflow marks it as
+a GitHub pre-release, which can't become `releases/latest`, so the download links
+in the docs and the README badge stay on the last final version. Tag it on the
+version's own branch and leave `main` on the last final version: people read the
+docs there and download `latest`. Don't name that branch like the final tag,
+`git push origin v0.9.0` would match both and fail. The notes of a pre-release
+start with a hint and list what changed since the previous tag; those of a final
+version list everything since the last final one.

@@ -67,6 +67,26 @@ bootstrap ran once.
 
 Cached meshes that are gone get measured again on the first prints.
 
+## Trying a pre-release
+
+Some changes come out as a pre-release first, so they can be tested on more
+printers before everyone gets them. You find them on the
+[releases page](https://github.com/xeladotbe/k2-override-stick/releases), marked
+"Pre-release" and with a version like `v0.9.0-beta.1`. The download links in
+these docs always lead to the last final version.
+
+- **Installing:** download `k2-overrides.zip` from the pre-release and install it
+  like any [new version](#updating-and-firmware-updates).
+- **Feedback:** "works on my printer" already helps, leave a line in the
+  [discussions](https://github.com/xeladotbe/k2-override-stick/discussions). If
+  something broke, open an
+  [issue](https://github.com/xeladotbe/k2-override-stick/issues) with the output
+  of [`K2_REPORT`](commands.md#console-commands), it names the version you run.
+- **Going back:** install the last final version the same way. Did you add a
+  setting that only the pre-release has? Remove it from your
+  `00_user_config.cfg` first, otherwise the printer doesn't apply the file and
+  the console names the setting.
+
 ## Uninstalling
 
 **Temporarily:** pull the stick; the printer behaves like stock about 15 s later.
