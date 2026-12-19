@@ -41,7 +41,8 @@
 
 # [k2_settings PLA]
 # z_offset: 0.05
-## A print covering less than this % of the bed skips the soak, 0 = never.
+## A print covering less than this % of the bed skips the soak, 0 = never
+## (only if its parts aren't spread too far, see small_print_max_size below).
 # small_print_coverage_pct: 20
 
 # [k2_settings PETG]
@@ -65,6 +66,9 @@
 ##   min_z_offset                lowest Z-offset ever applied
 ##   soak_minutes                heat soak, always the maximum
 ##   small_print_coverage_pct    below this % of the bed a print is "small"
+##   small_print_max_size        and only if all parts and the prime tower
+##                               together are at most this many mm wide and
+##                               deep, 0 = no limit
 ##   small_print_adaptive_mesh   small prints: 1 = mesh around the print,
 ##                               0 = cached full mesh
 ##   mesh_check_tolerance        mm a cached mesh may be off, 0 = no check

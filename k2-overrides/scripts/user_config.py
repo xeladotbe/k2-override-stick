@@ -18,9 +18,9 @@ except ImportError:
 USER_CONFIG = 'gcode_macro USER_CONFIG'
 
 # The settings _K2_PLAN resolves per material and plate (10_print_plan.cfg lists the same names).
-PER_MATERIAL = ('z_offset', 'min_z_offset', 'soak_minutes', 'small_print_coverage_pct', 'small_print_adaptive_mesh',
-                'mesh_check_tolerance', 'mesh_max_uses', 'mesh_stable_tolerance', 'mesh_drift_correction',
-                'soak_stable_mm_per_min')
+PER_MATERIAL = ('z_offset', 'min_z_offset', 'soak_minutes', 'small_print_coverage_pct', 'small_print_max_size',
+                'small_print_adaptive_mesh', 'mesh_check_tolerance', 'mesh_max_uses', 'mesh_stable_tolerance',
+                'mesh_drift_correction', 'soak_stable_mm_per_min')
 NUMBER = re.compile(r'^[-+]?(\d+(\.\d*)?|\.\d+)$')
 HEADING = ('[k2_settings <material or default>] or [k2_settings <material> with profile <filament profile>], '
            "either one optionally followed by 'on <plate>'")

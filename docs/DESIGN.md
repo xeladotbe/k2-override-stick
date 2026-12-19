@@ -181,9 +181,12 @@ idle ─────────────── START_PRINT ─────�
    `MATERIAL`/`BED_TYPE` and the `K2_*` params, resolves the settings, the bed
    temperatures, whether the print is small (shoelace area over the
    `exclude_object` polygons against the probed area from `[bed_mesh]`
-   `mesh_min`/`mesh_max`; if that can't be read, no print counts as small,
-   with a warning, since a guessed bed size would skip soaks on a smaller
-   bed; the app emits
+   `mesh_min`/`mesh_max`, plus the longer side of the rectangle around all
+   objects against `small_print_max_size`: coverage alone let four 50 mm cubes
+   in the corners, 9 % of the bed, skip the soak; a prime tower is no object,
+   so the size in the file's header counts too, see Firmware behavior; if the
+   bed size can't be read, no print counts as small, with a warning, since a
+   guessed bed size would skip soaks on a smaller bed; the app emits
    `EXCLUDE_OBJECT_DEFINE` before `START_PRINT`), the mesh profile
    `bed_mesh_<bed>c_<chamber>c_<plate>`, the mesh action and the soak:
    - `stock`: the app measured while preparing this job (`_K2.fresh_mesh`,
@@ -923,6 +926,14 @@ with soak + 120 s and the heaters switched off mid-soak.
 - Older firmware's app was seen calling `BED_MESH_CALIBRATE_START_PRINT
   GCODE_FILE=...` (without `BED_TEMP`) for Print Calibration instead; that path
   sets phase `app_mesh`.
+- `virtual_sdcard.cur_print_data` holds the running file's parsed header (shown
+  on V1.1.6.4 and V1.1.8.0, not yet on V1.1.3.13); on V1.1.8.0 it is set when
+  `START_PRINT` runs. Its `metadata.model_info` has `MINX`..`MAXY`: with
+  Creality Print 7.3 the rectangle around the objects and the prime tower,
+  without skirt and supports (2026-12-19: a two-color 35 mm cube reaches 184 mm
+  with its tower). Orca's K2 profile writes `first_layer_print_min`/`max` there,
+  so a skirt may count too. After a print it keeps that print's data, hence the
+  check of `filename`; without it only the objects count.
 - `custom_macro.default_bed_temp` is 50 on this printer; Creality's mesh macro
   uses it unless `BED_TEMP` is passed and higher.
 - Moonraker's `gcode_store` keeps only the last 1000 lines.

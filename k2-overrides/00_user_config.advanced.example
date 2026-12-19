@@ -112,6 +112,17 @@
 #     'PETG': 10,
 #     }
 #
+# === small_print_max_size ===
+#   A "small" print must also fit into a square with this side in mm, all
+#   objects and the prime tower together. So parts spread over the bed still
+#   get their soak.
+#   0 = no limit, only small_print_coverage_pct counts.
+#
+# variable_small_print_max_size: {
+#     'default': 150,
+#     'PETG': 100,
+#     }
+#
 # === small_print_adaptive_mesh ===
 #   Small prints: 1 = probe only around the print (no cache),
 #   0 = use the cached full-bed mesh.
