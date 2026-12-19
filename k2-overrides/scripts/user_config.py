@@ -224,19 +224,29 @@ def slots_of(value):
     return slots
 
 
-def as_map(user, base):
-    """The USER_CONFIG value for _K2_PLAN. Every slot of the user wins over every default; within each: material
-    with profile on plate > material with profile > material on plate > material > default on plate > default."""
-    slots = list(user) + list(base)
+def family(material):
+    """Where a material's settings come from, as in _K2_PLAN: what PLA-CF doesn't set itself comes from PLA."""
+    base = material.split('-')[0]
+    return [material] if base == material else [material, base]
+
+
+def as_map(user, shipped):
+    """The USER_CONFIG value for _K2_PLAN. Every slot of the user wins over every default; within each: material with
+    profile on plate > with profile > on plate > material > the same for its base > default on plate > default."""
+    slots = list(user) + list(shipped)
     materials = sorted(set(m for m, f, p in slots if m is not None))
     plates = sorted(set(p for m, f, p in slots if p is not None))
     profiles = sorted(set((m, f) for m, f, p in slots if f is not None))
 
     def effective(material, profile, plate):
-        keys = [(material, profile, plate), (material, profile, None)] if profile else []
-        keys += [(material, None, plate), (material, None, None), (None, None, plate), (None, None, None)]
+        keys = []
 
-        for layer in (user, base):
+        for m in family(material) if material else []:
+            keys += [(m, profile, plate), (m, profile, None)] if profile else []
+            keys += [(m, None, plate), (m, None, None)]
+        keys += [(None, None, plate), (None, None, None)]
+
+        for layer in (user, shipped):
             for key in keys:
                 if key in layer:
                     return layer[key]
@@ -255,7 +265,7 @@ def as_map(user, base):
 
     def per_material(material):
         value = per_plate(material)
-        with_profiles = dict((f, per_plate(material, f)) for m, f in profiles if m == material)
+        with_profiles = dict((f, per_plate(material, f)) for m, f in profiles if m in family(material))
 
         if not with_profiles:
             return value
@@ -264,7 +274,14 @@ def as_map(user, base):
         return value
 
     everything_else = per_plate(None)
-    result = dict((m, per_material(m)) for m in materials if per_material(m) != everything_else)
+    result = {}
+
+    # Sorted, so PLA comes before PLA-CF. A material that gets the same without an entry of its own needs none.
+    for m in materials:
+        value = per_material(m)
+
+        if value != result.get(family(m)[-1], everything_else):
+            result[m] = value
 
     if not result and not isinstance(everything_else, dict):
         return everything_else
@@ -290,8 +307,8 @@ def variables(parser, defaults, simple):
             continue
         user.update(simple[name])
         # A setting written as variable_ replaces the default completely, as it always did.
-        base = {} if advanced else slots_of(ast.literal_eval(defaults.get(USER_CONFIG, option)))
-        result[option] = repr(as_map(user, base))
+        shipped = {} if advanced else slots_of(ast.literal_eval(defaults.get(USER_CONFIG, option)))
+        result[option] = repr(as_map(user, shipped))
 
     return result
 

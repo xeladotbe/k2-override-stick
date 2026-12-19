@@ -15,8 +15,10 @@
 ## on plate, then default. What you don't set keeps the value from
 ## 00_defaults.cfg. Filament profiles (the slicer's profile name, needs
 ## FILAMENT_PROFILE=): docs/configuration.md, "Per-filament settings".
-## The material is the slicer's filament type; write plate names exactly as the
-## slicer shows them, upper and lower case included.
+## The material is the slicer's filament type. What PLA-CF doesn't set itself
+## comes from PLA, PETG-CF from PETG (the part before the hyphen), and only then
+## from default. Write plate names exactly as the slicer shows them, upper and
+## lower case included.
 ##
 ## To use an example, remove the "# " (one hash and one space) in front of its
 ## heading and of the settings you want. Lines with ## are explanations.

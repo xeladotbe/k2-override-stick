@@ -673,12 +673,14 @@ reads such sections was rejected: a firmware update can remove it, and a
 missing module stops Klipper. The bootstrap translates them into
 `USER_CONFIG` maps, appended as variables, so the macros know only one
 notation. Precedence per setting: (material + profile, see below) material on
-plate > material > default on plate > default > `00_defaults.cfg`; every user value beats every shipped one,
+plate > material > the same for the base material (below) > default on plate >
+default > `00_defaults.cfg`; every user value beats every shipped one,
 so `soak_minutes` under `default` also replaces the shipped ABS value. A
 setting that is also a `variable_` in the same file is merged slot by slot
 (the shipped default drops out, as for any `variable_`); the same slot twice is
 an error. The map is written out in full (every material and plate named), since
-`_K2_PLAN`'s fallbacks differ from the precedence for partial dicts (below).
+it merges both layers: a user's `default on <plate>` beats the shipped ABS value
+too, so ABS has to name that plate.
 `custom/00_user_config.cfg` is regenerated from the parsed file when it has
 headings (comments are lost there), else copied byte for byte. The list of
 per-material settings in `user_config.py` must match `_K2_PLAN`'s `names`.
@@ -713,6 +715,23 @@ material name by its shape, so unlike the IDs there is no check for a profile on
 the top level or without braces. `K2_*` params have profile variants: see
 below.
 
+**Base material** (ADR-032, 2026-12-19). PLA-CF, PETG-CF or ABS-GF used to fall
+back to `default`: ABS-GF soaked 15 minutes where ABS got 35, and a Z-offset set
+for PLA didn't reach PLA-CF. What a material doesn't set itself now comes from
+the part before its first `-`, plates and profiles included, and only then from
+`default`. It is a rule, not a list of variants (user decision): every variant
+among the 49 filament types in Creality Print's profiles is written that way, and
+a new one needs no update. A base nobody configured (`S-PAHT` → `S`) falls through
+to `default`. The material's own values come first as a whole, even a plain
+`[k2_settings PLA-CF]` before `[k2_settings PLA with profile eSUN PLA-CF]`, so
+only settings that came from `default` before have changed. The base's profiles
+count because the slicer sends some fiber-filled profiles as the plain type and
+others as the variant. `K2_*` params don't fall back: they beat the config, so
+`K2_Z_OFFSET_PLA` would override an explicit `[k2_settings PLA-CF]`. Such a
+value has the source `from PLA` (`Plan:` and `Z-offset` lines, `K2_STATUS`,
+`K2_REPORT`), except where `user_config.py` had to write it into the variant's
+own map.
+
 `USER_CONFIG` is defined twice: `00_defaults.cfg` with every setting, then
 the user's `00_user_config.cfg`. Klipper merges same-named sections key by key
 (later file wins), so the user file overrides whole settings, never parts of
@@ -721,12 +740,14 @@ overwrite it.
 
 For every setting in `USER_CONFIG`:
 `[MATERIAL][profile][BED_TYPE]` → `[MATERIAL][profile]['default']` →
-`[MATERIAL][BED_TYPE]` → `[MATERIAL]['default']` → top-level `'default'`
-(→ `[BED_TYPE]` / `['default']` inside it, if it is a dict).
-Known gap: a material's per-plate dict without its own `'default'` falls back
-to the top-level `'default'` as a whole; if that is a dict too, the value
-becomes `0` (Jinja's `|float` on a dict). [configuration.md](configuration.md) asks to give a per-plate
-top-level `'default'` its own `'default'`.
+`[MATERIAL][BED_TYPE]` → `[MATERIAL]['default']` → the same four for the base
+material → top-level `'default'` (→ `[BED_TYPE]` / `['default']` inside it, if it
+is a dict). `_K2_PLAN` collects every value that applies, least specific first,
+and takes the last one. Up to 0.8.0 a material's per-plate dict without its own
+`'default'` fell back to the top-level `'default'` as a whole and became `0` if
+that was a dict too; now that dict's value for the plate counts. A per-plate
+top-level `'default'` still needs its own `'default'`
+([configuration.md](configuration.md) asks for it): plates it doesn't list get `0` otherwise.
 
 Then, if `tune_profile` (one string for all prints: off | good | best; the
 user chose a single switch over per-material values; `K2_TUNE_PROFILE=` on the
@@ -738,7 +759,7 @@ too differently between 50 and 70 °C to borrow), that tier's values replace
 `K2_TUNE` 50 °C suggested 15 min where 5 gave good PLA first layers):
 `soak_minutes` from the config is a cap, the tuned soak only applies if it is
 shorter; otherwise the source reads `config, K2_TUNE <tier> <temp>C suggests
-<n>` (`Plan:` line, `K2_STATUS`). A `K2_SOAK_MINUTES=` param still sets it
+<n>` (`Plan:` line, `K2_STATUS`; `from PETG, …` for PETG-CF). A `K2_SOAK_MINUTES=` param still sets it
 outright. Second exception: `mesh_check_tolerance` and
 `mesh_stable_tolerance` set to 0 in the config stay 0, since 0 means "don't
 check" and their default is not 0, so a 0 can only be deliberate; the source
@@ -754,7 +775,8 @@ it).
 Then the `K2_*` params from the `START_PRINT` line win, most specific last:
 `K2_<NAME>` < `K2_<NAME>_<M>` < `K2_<NAME>_<M>_<B>` < `K2_<NAME>_<M>_<P>` <
 `K2_<NAME>_<M>_<P>_<B>` (ADR-026: the profile beats the plate; `<M>`/`<P>`/`<B>`
-upper case, spaces and `-` → `_`). A variant for another material, profile or
+upper case, spaces and `-` → `_`). A variant for another material (the base
+material too, see above), profile or
 plate is skipped without a message, since one slicer line serves every filament. `..._DEFAULT` names are rejected on purpose (use the
 material-wide name). Values: at most one leading `-` and one `.`, digits
 otherwise. `MATERIAL`/`FILAMENT_PROFILE` (after the cut)/`BED_TYPE`: letters, digits and ` _.+-` only, since they
