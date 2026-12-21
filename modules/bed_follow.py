@@ -615,7 +615,8 @@ class BedFollow:
         logging.info('bed_follow: test %s', 'passed' if ok else 'failed')
 
     def get_status(self, eventtime=None):
-        return dict(self.state)
+        up_to = None if self.cal is None else max(c['target'] for c in self.cal['covered']) + self.tolerance
+        return dict(self.state, up_to=up_to)                 # up_to: the highest bed target it can follow (C)
 
 
 # ----------------------------------------------------------------- model

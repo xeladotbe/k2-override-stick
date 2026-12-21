@@ -121,6 +121,16 @@
 #     'PETG': 0,
 #     }
 #
+# === bed_follow ===
+#   1 = instead of the heat soak, a fresh mesh for each print that the
+#   bed_follow module (experimental, installed separately) moves along with the
+#   warming bed. Only where the module can, otherwise soak and cache as usual.
+#
+# variable_bed_follow: {
+#     'default': 1,
+#     'ABS': 0,
+#     }
+#
 # === mesh_check_tolerance ===
 #   Before a cached mesh is used, 9 points are probed and compared with the
 #   same points probed when it was measured. If they differ by more than this

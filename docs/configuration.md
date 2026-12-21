@@ -81,6 +81,7 @@ printer are in `00_defaults.cfg` on your stick.
 | `soak_stable_mm_per_min` | `0` | [Dynamic soak](how-it-works.md#dynamic-soak): start once the bed rises no faster than this, `0` = off. Needs `soak_minutes` above 7. |
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
+| `bed_follow` | `0` | `1` = no heat soak where the experimental `bed_follow` module (installed separately) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a `K2_TUNE` at this bed temperature or higher; otherwise soak and cache as usual. |
 | `mesh_check_tolerance` | `0.025` | How many mm a [cached mesh](how-it-works.md#bed-mesh-cache) may be off before it is measured again, `0` = no check. |
 | `mesh_max_uses` | `20` | Measure a cached mesh again after this many prints, `0` = never. |
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |

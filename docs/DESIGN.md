@@ -245,6 +245,15 @@ idle ─────────────── START_PRINT ─────�
      mesh step, no soak.
    - `adaptive`: small print with `small_print_adaptive_mesh: 1`; calibration
      with `GCODE_FILE=` around the print, no cache, no soak.
+   - `follow` (ADR-038): `bed_follow: 1` and a print that would soak (`load`
+     or `calibrate`); the `bed_follow` module is installed, calibrated up to
+     `mesh_temp` (`up_to` in its status) and knows the bed's past (`unsure`
+     <= 0.01). A plain `BED_MESH_CALIBRATE_STOCK` for this print only
+     ('default'), no soak, no reference points, no drift check; the cache stays
+     as it was (the mesh is of a bed that has not settled). Otherwise
+     `follow_why` says why, the console too, and the print soaks as usual.
+     `_K2_BEGIN` sends `BED_FOLLOW ENABLE=` with the setting on every print, so
+     with 1 the module also follows `stock` and `adaptive` meshes.
    - `load`: the profile exists and is still good (a small print then skips the
      soak; before, a profile that merely existed was enough, so a small print
      whose mesh was worn or marked unstable measured a full mesh on a bed that
