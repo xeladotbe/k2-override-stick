@@ -43,7 +43,7 @@ class BedFollow:
         stem = os.path.splitext(path)[0]
         self.path, self.state_path, self.log_path = path, stem + '_state.json', stem + '_log.csv'
         self.record_path = stem + '_record.json'
-        self.rec, self.fitting, self.fit_result = None, None, None
+        self.rec, self.fitting, self.fit_result, self.fit_rec = None, None, None, None
         self.prev, self.strikes = None, 0             # the last followed mesh, for the run time check (ADR-036)
         self.chamber_name = config.get('chamber_sensor', CHAMBER)
         self.tolerance = config.getfloat('target_tolerance', 3., minval=0.)
@@ -464,6 +464,7 @@ class BedFollow:
 
     def _record_stop(self, soak):
         rec, self.rec = self.rec, None
+        self.fit_rec = rec
         try:
             with open(self.record_path + '.new', 'w') as f:
                 json.dump(rec, f)
@@ -472,6 +473,24 @@ class BedFollow:
             logging.exception('bed_follow: could not save the recording')
         self.fitting = threading.Thread(target=self._fit, args=(rec, soak), daemon=True)
         self.fitting.start()
+
+    def _replay(self, rec, now):
+        """The bed's past from the recording: it started as warm as the chamber (K2_TUNE starts cold), so settled there,
+        then every recorded temperature and the time since. Else it stays as _restore() left it."""
+        rows = [r for r in (rec or {}).get('temps', []) if r[0] <= now]
+        if not rows or rows[0][3] is None or abs(rows[0][1] - rows[0][3]) > EVEN:
+            return
+        x = self._settled(rows[0][1])
+        for (t0, before), (t1, temp) in zip([(r[0], r[1]) for r in rows], [(r[0], r[1]) for r in rows[1:]]):
+            if t1 > t0:
+                self._step(x, t1 - t0, before, temp)
+        temp = self.heater.get_temp(now)[0]
+        if now > rows[-1][0]:
+            self._step(x, now - rows[-1][0], rows[-1][1], temp)
+        self.lo, self.hi = x.copy(), x.copy()
+        self.last, self.recent, self.history = (now, temp), [(now, temp)], [(now, x.copy())]
+        self.next_save = 0.                            # into the state file at the next step, in case of a restart
+        logging.info('bed_follow: the bed past taken from the recording (started at %.1f C)', rows[0][1])
 
     def _fit(self, rec, soak):
         """In its own thread, so Klipper keeps running: the check, and the calibration if it passes."""
@@ -485,7 +504,7 @@ class BedFollow:
 
     def _fit_done(self, result):
         verdict, cal = result
-        self.fit_result, self.fitting = None, None
+        rec, self.fit_result, self.fitting, self.fit_rec = self.fit_rec, None, None, None
         now = self.reactor.monotonic()
         try:
             if cal is not None:
@@ -501,6 +520,7 @@ class BedFollow:
             self.state['covered'] = [] if self.cal is None else [c['target'] for c in self.cal['covered']]
             if self.cal is not None:
                 self._restore(now, self.heater.get_temp(now)[0])
+                self._replay(rec, now)
                 self.prev, self.strikes = None, 0          # the state file still holds the old calibration's
                 self.state.update(reason='no fresh mesh yet', strikes=0, checked=None)
             else:
