@@ -612,6 +612,14 @@ itself against that soak (ADR-036) and writes its calibration only if it passes.
 run takes about 65 minutes at 70 °C (2026-12-21: the user allowed 45 minutes of
 measuring at 70 °C; the final part stays, it is the fallback's data).
 
+One calibration covers every bed target up to the measured one plus
+`target_tolerance` (ADR-037): the model is linear in °C, so a 70 °C run also
+predicts 50 °C, from cold and cooling down from 70 °C. Above it the module holds.
+On the user's bed (2026-12-21, not evidence for other beds) the 70 °C calibration
+left 0.021-0.031 mm on three 50 °C runs where a 15 min soak left 0.035-0.087;
+scaling the shares down by 10 % was not reliably better, so they stay as measured.
+The run time check (ADR-036) is what catches a bed where this does not hold.
+
 An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_TUNE`
 refused, `K2_TUNE_STOP` said "not running", and only a Klipper restart helped,
 with the bed still hot. `K2_TUNE_STOP` is therefore accepted in `final` too and

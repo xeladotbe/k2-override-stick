@@ -226,9 +226,9 @@ class BedFollow:
     def _outside(self, now):
         """Why the module can't predict the bed now, or None."""
         target = self.heater.get_temp(now)[1]
-        fits = [c for c in self.cal['covered'] if abs(c['target'] - target) <= self.tolerance]
+        fits = [c for c in self.cal['covered'] if target <= c['target'] + self.tolerance]  # below it: the model is linear
         if not fits:
-            return 'no measurement for a bed target of %.0f C' % target
+            return 'no measurement up to a bed target of %.0f C' % target
         unsure = self._unsure()
         if unsure > UNSURE:
             return 'the bed past is unknown (up to %.3f mm), waits until it no longer matters' % unsure
