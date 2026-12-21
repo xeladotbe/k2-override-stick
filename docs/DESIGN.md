@@ -620,6 +620,16 @@ left 0.021-0.031 mm on three 50 °C runs where a 15 min soak left 0.035-0.087;
 scaling the shares down by 10 % was not reliably better, so they stay as measured.
 The run time check (ADR-036) is what catches a bed where this does not hold.
 
+Run time check (ADR-036): every fresh mesh is compared with the last followed one
+(kept in the state file, so it works across a power off). Only the change of shape
+counts, the uniform shift is left out (homing between prints). Checked when the
+predicted change is at least 0.01 mm RMS over at least 9 shared points; it passes
+when 50-150 % of it happened (the user's bed, 2026-12-21, 70 °C calibration on
+50 °C runs: 67-106 % over all mesh pairs; worst-point ratios scattered 0.4-1.2,
+too much for a check). Two misses in a row move `bed_follow.json` to `.old`, the
+module does nothing until K2_TUNE measures again. Not checked while recording or
+fitting a calibration.
+
 An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_TUNE`
 refused, `K2_TUNE_STOP` said "not running", and only a Klipper restart helped,
 with the bed still hot. `K2_TUNE_STOP` is therefore accepted in `final` too and

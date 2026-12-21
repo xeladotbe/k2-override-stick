@@ -27,6 +27,8 @@ WILD = 0.05                                    # mm: a single measurement this f
 CAP, DOWN = 0.25, 0.02                         # mm: no point moves further up; how much lower than measured it may go
 CONTROL, PRINT_MESH, MIN_CAL = 3, 1, 4         # meshes: the check's control at the end, a print's mesh, fewest to calibrate
 MARGIN, NEEDED = 0.5, 0.02                     # follow must leave at most this share of the soak's error; less is no use
+CHECK_MM, CHECK_POINTS = 0.01, 9               # run time check: predicted change of shape (RMS, mm) and points it needs
+CHECK_LOW, CHECK_HIGH, STRIKES = 0.5, 1.5, 2   # share of the predicted movement that must happen; misses in a row to stop
 VERSION, STATE_VERSION = 2, 1
 wall = time.time                               # the time of day; the test replaces it
 
@@ -42,6 +44,7 @@ class BedFollow:
         self.path, self.state_path, self.log_path = path, stem + '_state.json', stem + '_log.csv'
         self.record_path = stem + '_record.json'
         self.rec, self.fitting, self.fit_result = None, None, None
+        self.prev, self.strikes = None, 0             # the last followed mesh, for the run time check (ADR-036)
         self.chamber_name = config.get('chamber_sensor', CHAMBER)
         self.tolerance = config.getfloat('target_tolerance', 3., minval=0.)
         self.enabled = config.getboolean('enable', False)
@@ -51,7 +54,8 @@ class BedFollow:
         self.probes, self.started, self.loading = [], None, False
         self.applied, self.next_apply, self.next_save = False, 0., 0.
         self.state = {'enabled': self.enabled, 'active': False, 'reason': 'starting', 'middle': 0., 'largest': 0.,
-                      'unsure': None, 'mesh_age': 0., 'matched': 0, 'points': 0, 'covered': []}
+                      'unsure': None, 'mesh_age': 0., 'matched': 0, 'points': 0, 'covered': [], 'checked': None,
+                      'strikes': 0}
         try:
             self.cal = self._load(path)
             self.state['covered'] = [c['target'] for c in self.cal['covered']]
@@ -176,6 +180,9 @@ class BedFollow:
             # at the warmest it cooled as slowly as an unheated bed can.
             self.lo = self._hold(np.array(saved['lo'], float), min(saved['temp'], temp), gap)
             self.hi = self._cool(np.array(saved['hi'], float), max(saved['temp'], temp), temp, gap)
+            self.strikes, prev = int(saved.get('strikes', 0)), saved.get('prev')
+            if prev is not None:
+                self.prev = {k: np.array(v, float) for k, v in prev.items()}
             logging.info('bed_follow: state of %.0f min ago, bed then %.1f C, now %.1f C', gap / 60., saved['temp'], temp)
         except Exception as e:
             logging.info('bed_follow: no usable state (%s), the bed past is unknown', e)
@@ -284,8 +291,12 @@ class BedFollow:
             when[order] = np.where(np.isfinite(when[order]), when[order], guess)
         when = np.where(np.isfinite(when), when, now)
         at = np.array([self._at(t) for t in when])     # points x 2 x parts
+        if self.prev is not None and self.rec is None and self.fitting is None:   # not while a new calibration is made
+            prev, self.prev = self.prev, None
+            if not self._check(prev, px, py, base.ravel(), at):
+                return
         self.track = {
-            'mesh': mesh, 'base': base, 'time': now, 'shape': base.shape,
+            'mesh': mesh, 'base': base, 'time': now, 'shape': base.shape, 'xs': xs, 'ys': ys,
             'x1': at[:, 0, :].T, 'x2': at[:, 1, :].T,  # parts x points
             'one': np.array([spread(self.cal, row, px, py) for row in self.cal['one']]),
             'two': np.array([spread(self.cal, row, px, py) for row in self.cal['two']]),
@@ -293,6 +304,43 @@ class BedFollow:
             'middle': int(np.hypot(px - px.mean(), py - py.mean()).argmin())}
         self.state.update(reason='following' if self.enabled else 'off (BED_FOLLOW ENABLE=1)', mesh_age=0.)
         logging.info('bed_follow: fresh %dx%d mesh, %d of %d probe times seen', len(xs), len(ys), matched, len(px))
+
+    def _check(self, prev, px, py, z, at):
+        """Run time check (ADR-036): did the shape change between the last followed mesh and this one as predicted? The
+        uniform shift is left out (homing between prints). False if the module stopped."""
+        xs, ys = prev['xs'], prev['ys']
+        inside = ((px >= xs[0] - NEAR) & (px <= xs[-1] + NEAR) & (py >= ys[0] - NEAR) & (py <= ys[-1] + NEAR))
+        if inside.sum() < CHECK_POINTS:
+            return True
+        qx, qy, at = px[inside], py[inside], at[inside]
+        one = np.array([spread(self.cal, row, qx, qy) for row in self.cal['one']])
+        two = np.array([spread(self.cal, row, qx, qy) for row in self.cal['two']])
+        x1 = np.array([grid(xs, ys, row, qx, qy) for row in prev['x1']])
+        x2 = np.array([grid(xs, ys, row, qx, qy) for row in prev['x2']])
+        moved = (one * (at[:, 0, :].T - x1)).sum(0) + (two * (at[:, 1, :].T - x2)).sum(0)
+        moved = np.clip(moved, -spread(self.cal, self.cal['down'], qx, qy), spread(self.cal, self.cal['up'], qx, qy))
+        seen = z[inside] - grid(xs, ys, prev['base'].ravel(), qx, qy)
+        moved, seen = moved - moved.mean(), seen - seen.mean()
+        size = float(np.sqrt((moved * moved).mean()))
+        if size < CHECK_MM:
+            return True
+        share = float((seen * moved).sum() / (moved * moved).sum())
+        ok = CHECK_LOW <= share <= CHECK_HIGH
+        self.strikes = 0 if ok else self.strikes + 1
+        self.state.update(checked=round(share, 2), strikes=self.strikes)
+        text = ('bed_follow check: %d %% of the predicted change of shape (%.3f mm) happened, %s' %
+                (round(share * 100), size, 'as expected' if ok else 'miss %d of %d' % (self.strikes, STRIKES)))
+        logging.info(text)
+        if self.strikes < STRIKES:
+            self.gcode.respond_info(text)
+            return True
+        if os.path.exists(self.path):
+            os.replace(self.path, self.path + '.old')  # it no longer fits this bed
+        self.cal, self.lo, self.hi, self.prev, self.strikes = None, None, None, None, 0
+        self.state.update(active=False, covered=[], strikes=0,
+                          reason='no calibration: the bed moved unlike the prediction %d times, run K2_TUNE again' % STRIKES)
+        self.gcode.respond_info(text + '; bed_follow is off until K2_TUNE measures the bed again')
+        return False
 
     def _correction(self):
         tr, mid = self.track, (self.lo + self.hi) / 2.
@@ -330,6 +378,8 @@ class BedFollow:
 
     def _drop(self, reason, restore=False):
         tr, self.track = self.track, None
+        if tr is not None:
+            self.prev = {k: tr[k] for k in ('xs', 'ys', 'base', 'x1', 'x2')}
         if tr is not None and (restore or self.bed_mesh.get_mesh() is tr['mesh']):
             try:
                 self._unapply(tr)
@@ -363,8 +413,10 @@ class BedFollow:
         return eventtime + TICK
 
     def _save(self, now):
+        last = self.track if self.track is not None else self.prev     # for the run time check after a restart
         state = {'version': STATE_VERSION, 'wall': wall(), 'temp': self.last[1], 'fast': self.cal['fast'].tolist(),
-                 'slow': self.cal['slow'].tolist(), 'lo': self.lo.tolist(), 'hi': self.hi.tolist()}
+                 'slow': self.cal['slow'].tolist(), 'lo': self.lo.tolist(), 'hi': self.hi.tolist(), 'strikes': self.strikes,
+                 'prev': None if last is None else {k: np.asarray(last[k]).tolist() for k in ('xs', 'ys', 'base', 'x1', 'x2')}}
         try:
             with open(self.state_path + '.new', 'w') as f:
                 json.dump(state, f)
@@ -445,10 +497,12 @@ class BedFollow:
             if self.track is not None:
                 self._drop('new calibration', restore=True)
             self.cal = self._load(self.path) if cal is not None else None
+            self.prev, self.strikes = None, 0
             self.state['covered'] = [] if self.cal is None else [c['target'] for c in self.cal['covered']]
             if self.cal is not None:
                 self._restore(now, self.heater.get_temp(now)[0])
-                self.state['reason'] = 'no fresh mesh yet'
+                self.prev, self.strikes = None, 0          # the state file still holds the old calibration's
+                self.state.update(reason='no fresh mesh yet', strikes=0, checked=None)
             else:
                 self.lo = self.hi = None
                 self.state.update(active=False, reason='no calibration: ' + verdict['reason'])
@@ -725,7 +779,11 @@ def snake(nx, ny):
 
 def spread(cal, values, px, py):
     """A value per calibration point, bilinear at the points (px, py); outside the calibrated area the edge value."""
-    xs, ys = cal['x'], cal['y']
+    return grid(cal['x'], cal['y'], values, px, py)
+
+
+def grid(xs, ys, values, px, py):
+    """Values on the grid xs x ys (row-major), bilinear at the points (px, py); outside it the edge value."""
     v = np.asarray(values, float).reshape(len(ys), len(xs))
     fx = np.interp(px, xs, np.arange(len(xs)))
     fy = np.interp(py, ys, np.arange(len(ys)))
