@@ -595,6 +595,23 @@ hour would be wasted (2026-11-13). Nozzle off throughout: on
    homes, suggestions; `k2_tune_runs` counts runs, Jinja has no date) and
    `_K2_TUNE_REPORT` prints it (`K2_STATUS` too).
 
+With the bed following module (`modules/bed_follow.py`, ADR-034, `'bed_follow' in
+printer`, not with `FOLLOW=0`), step 2 measures full meshes back to back instead
+of the minute probes: `BED_FOLLOW RECORD=START TARGET=` before the bed heats, then
+`_K2_TUNE_MESH` (profile `k2_tune`) until `MAX_MINUTES` (no new mesh after it, so
+about 48 min at 45), no stop when settled, because the module's prediction gets
+better with the late meshes. `_K2_TUNE_REC KIND=curve` takes each mesh's middle,
+corners and edge middles at its mid-time and interpolates the minutes since the
+previous mesh (corners and edges every 5th minute), so `_K2_TUNE_RESULT`
+computes its soak suggestion from the same kind of curve as without the module
+(the fallback when the module's check fails). `reached` then is the settle rule
+at the end, not stopping early. `BED_FOLLOW RECORD=STOP SOAK=` (soak_minutes of
+`default`) runs before step 3, whose `G28 Z` moves the zero; the module checks
+itself against that soak (ADR-036) and writes its calibration only if it passes.
+`K2_TUNE_STOP` and a starting print send `RECORD=CANCEL`. With the module the
+run takes about 65 minutes at 70 °C (2026-12-21: the user allowed 45 minutes of
+measuring at 70 °C; the final part stays, it is the fallback's data).
+
 An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_TUNE`
 refused, `K2_TUNE_STOP` said "not running", and only a Klipper restart helped,
 with the bed still hot. `K2_TUNE_STOP` is therefore accepted in `final` too and
