@@ -631,10 +631,11 @@ The run time check (ADR-036) is what catches a bed where this does not hold.
 
 Run time check (ADR-036): every fresh mesh is compared with the last followed one
 (kept in the state file, so it works across a power off). Only the change of shape
-counts, the uniform shift is left out (homing between prints). Checked when the
-predicted change is at least 0.01 mm RMS over at least 9 shared points; it passes
-when 50-150 % of it happened (the user's bed, 2026-12-21, 70 °C calibration on
-50 °C runs: 67-106 % over all mesh pairs; worst-point ratios scattered 0.4-1.2,
+counts, a shift and a tilt are left out (homing and Z_TILT between prints, Z_TILT
+leaves up to 0.05 mm). Checked when the predicted change is at least 0.01 mm RMS
+over at least 9 shared points; it passes when 50-150 % of it happened (the user's
+bed, 2026-12-21, 70 °C calibration on 50 °C runs: 67-106 % over all mesh pairs,
+69-103 % with the tilt left out; worst-point ratios scattered 0.4-1.2,
 too much for a check). Two misses in a row move `bed_follow.json` to `.old`, the
 module does nothing until K2_TUNE measures again. Not checked while recording or
 fitting a calibration.

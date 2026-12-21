@@ -306,8 +306,8 @@ class BedFollow:
         logging.info('bed_follow: fresh %dx%d mesh, %d of %d probe times seen', len(xs), len(ys), matched, len(px))
 
     def _check(self, prev, px, py, z, at):
-        """Run time check (ADR-036): did the shape change between the last followed mesh and this one as predicted? The
-        uniform shift is left out (homing between prints). False if the module stopped."""
+        """Run time check (ADR-036): did the shape change between the last followed mesh and this one as predicted? A
+        shift and a tilt are left out (homing and Z_TILT between prints). False if the module stopped."""
         xs, ys = prev['xs'], prev['ys']
         inside = ((px >= xs[0] - NEAR) & (px <= xs[-1] + NEAR) & (py >= ys[0] - NEAR) & (py <= ys[-1] + NEAR))
         if inside.sum() < CHECK_POINTS:
@@ -320,7 +320,9 @@ class BedFollow:
         moved = (one * (at[:, 0, :].T - x1)).sum(0) + (two * (at[:, 1, :].T - x2)).sum(0)
         moved = np.clip(moved, -spread(self.cal, self.cal['down'], qx, qy), spread(self.cal, self.cal['up'], qx, qy))
         seen = z[inside] - grid(xs, ys, prev['base'].ravel(), qx, qy)
-        moved, seen = moved - moved.mean(), seen - seen.mean()
+        plane = np.c_[np.ones(len(qx)), qx - qx.mean(), qy - qy.mean()]
+        level = lambda a: a - np.dot(plane, np.linalg.lstsq(plane, a, rcond=None)[0])
+        moved, seen = level(moved), level(seen)
         size = float(np.sqrt((moved * moved).mean()))
         if size < CHECK_MM:
             return True
