@@ -22,9 +22,8 @@ nothing is written to the printer's configuration. If the script can't restart
 Klipper, it says so. Then restart the printer yourself.
 
 > **Use at your own risk.** The script heats the bed and moves the printer. Stay
-> nearby, as you would with a print. An earlier version of the script has measured
-> one K2 Plus (firmware V1.1.8.0). This version, and the K2 and K2 Pro, have only
-> been tested with a simulated printer.
+> nearby, as you would with a print. The script has measured one K2 Plus (firmware
+> V1.1.8.0). The K2 and K2 Pro have only been tested with a simulated printer.
 
 ## Before you start
 

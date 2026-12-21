@@ -29,6 +29,7 @@ POLL, PATIENCE = 5.0, 180.0                          # seconds between two looks
 IDLE_S = 600                                         # the printer turns the bed off itself if this script dies
 COLD, STILL, NOZZLE = 30.0, 1.0, 45.0                # C: bed at most, its change in the last 10 minutes, nozzle at most
 HEATING_S, MESH_S, RESTART_S = 2400, 900, 180.0      # longest time for the heating, for one mesh and for Klipper's restart
+SETTLE_S = 60.0                                      # longest wait for the printer to go idle after the bed is off
 CHAMBER = 'temperature_sensor chamber_temp'
 POINT = re.compile(r'probe at ([-\d.]+),([-\d.]+) is z=([-\d.]+)\s*$')
 LOST = (OSError, http.client.HTTPException, json.JSONDecodeError)  # no answer, or half of one
@@ -291,9 +292,16 @@ def put_back(printer, before, say):
     printer.cfg, so a restart of Klipper loads the old mesh from there."""
     points, pending = before
     try:
-        s = patient(lambda: printer.status('print_stats', 'pause_resume', 'idle_timeout', 'heater_bed', 'extruder'))
-        if printing(s) or s['idle_timeout']['state'] == 'Printing' or s['heater_bed']['target'] or s['extruder']['target']:
-            return say('the printer is in use, so Klipper is not restarted. Your old mesh is back after the next restart')
+        # Right after our own last command the printer still reports 'Printing' for a moment, so give it time.
+        until = time.monotonic() + SETTLE_S
+        while True:
+            s = patient(lambda: printer.status('print_stats', 'pause_resume', 'idle_timeout', 'heater_bed', 'extruder'))
+            busy = s['idle_timeout']['state'] == 'Printing'
+            if printing(s) or s['heater_bed']['target'] or s['extruder']['target'] or busy and time.monotonic() > until:
+                return say('the printer is in use, so Klipper is not restarted. Your old mesh is back after the next restart')
+            if not busy:
+                break
+            time.sleep(min(POLL, 2))
         if pending:
             return say('Klipper held unsaved changes before the measurement, so it is not restarted. Your old mesh is back after the next restart')
 
