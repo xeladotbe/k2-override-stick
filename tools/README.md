@@ -12,7 +12,7 @@ printer.
 ## What it does
 
 1. Shows the printer's state and asks before it starts.
-2. Homes, then heats the bed to 50 °C. The nozzle stays cold, no filament is used.
+2. Homes, then heats the bed to 70 °C. The nozzle stays cold, no filament is used.
 3. Measures full bed meshes back to back, for about 50 minutes in total.
 4. Turns the bed off and saves one `.json` file on your computer.
 5. Restarts Klipper once and checks that your old mesh is back.
@@ -58,8 +58,13 @@ use your printer's IP address:
 python bed_movement.py 192.168.1.50
 ```
 
-On macOS and Linux it is usually `python3`. Add `--bed 70` (50 to 100) to measure
-at another temperature.
+On macOS and Linux it is usually `python3`.
+
+The bed is measured at 70 °C, because that should also tell how it moves at lower
+temperatures, for example at 50 °C for PLA. So far I could only check that on my own
+bed. If you want to help with that, measure again on another day, with a cold printer
+and `--bed 50` at the end of the command. Any temperature from 50 to 100 works, and
+measurements you have already made at 50 °C are useful too.
 
 **To stop early**, press Ctrl+C once and leave the window open: the mesh in
 progress is finished first (up to 5 minutes), then the bed goes off. If your

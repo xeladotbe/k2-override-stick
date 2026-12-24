@@ -1,7 +1,7 @@
 """Measures how the bed of a Creality K2, K2 Pro or K2 Plus moves while it warms up.
 
-    python bed_movement.py 192.168.1.50              bed at 50 C
-    python bed_movement.py 192.168.1.50 --bed 70
+    python bed_movement.py 192.168.1.50              bed at 70 C
+    python bed_movement.py 192.168.1.50 --bed 50
 
 Runs on your computer and talks to the printer over the network (Moonraker, port 7125). It shows the printer's state and
 asks before it does anything. Then it homes, heats the bed (the nozzle stays cold) and measures full bed meshes back to back
@@ -354,7 +354,7 @@ def ask(question):
 def main():
     p = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     p.add_argument('printer', help="the printer's IP address")
-    p.add_argument('--bed', type=int, default=50, help='bed temperature, 50 to 100 (default 50)')
+    p.add_argument('--bed', type=int, default=70, help='bed temperature, 50 to 100 (default 70)')
     a = p.parse_args()
     if not 50 <= a.bed <= 100:
         p.error('--bed has to be between 50 and 100')
