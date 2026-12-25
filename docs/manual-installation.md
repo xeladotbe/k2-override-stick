@@ -12,7 +12,9 @@ feedback is welcome.
    from the latest release and unpack it on your computer.
 2. **Upload the files.** In Fluidd/Mainsail open the configuration files, create
    a folder `custom` and upload into it every `.cfg` file from the
-   `k2-overrides` folder. The `scripts` folder isn't needed. To change
+   `k2-overrides` folder. The `scripts` and `modules`
+   folders aren't needed (for the experimental dynamic bed mesh see
+   [below](#dynamic-bed-mesh-by-hand)). To change
    settings, also upload `00_user_config.advanced.example` and rename it to
    `00_user_config.cfg`; it explains every setting. Without it, the defaults
    apply. The simple notation (`[k2_settings ...]` headings) doesn't work here:
@@ -73,7 +75,7 @@ and check that the six `_STOCK` names from step 3 are still there,
 `printer.cfg` for the include from step 4 and `forced_leveling` from step 6. If the update restored Creality's
 files, redo those steps. Otherwise the print stops with
 `Unknown command "START_PRINT_STOCK"`. The update to V1.1.8.0 also deleted
-`custom/.variables.cfg` (`K2_TUNE` results, mesh cache records): save it before
+`custom/.variables.cfg` (`K2_HEAT_SOAK_CALIBRATE` results, mesh cache records): save it before
 an update and put it back afterwards, then `FIRMWARE_RESTART`. The stick
 installation does this on its own.
 
@@ -84,3 +86,27 @@ project (and `custom/.variables.cfg`), then `FIRMWARE_RESTART`.
 
 Don't mix both ways: once a stick with `k2-overrides` is plugged in, the
 bootstrap takes over and overwrites the files in `custom/` with the stick's.
+
+## Dynamic bed mesh by hand
+
+The experimental [dynamic bed mesh](tuning.md#dynamic-bed-mesh-experimental) needs a
+Klipper module. Fluidd and Mainsail can't upload it, because it belongs outside the
+configuration folder, so this part needs SSH access.
+
+With SSH and a USB stick in the printer, the stick installation is easier: copy the whole
+`k2-overrides` folder onto the stick
+[with `scp`](troubleshooting.md#updating-and-firmware-updates) and run the bootstrap. It
+installs the module too, and puts it back after a firmware update.
+
+Without a stick, copy the module yourself. With nothing printing, run this from the
+unpacked `k2-overrides` folder:
+
+```sh
+scp -O modules/dynamic_bed_mesh.py modules/dynamic_bed_mesh.cfg root@<printer-ip>:/usr/share/klipper/klippy/extras/
+```
+
+Copy both files: the `.cfg` switches the module on, without it Klipper ignores the `.py`.
+Then switch the printer off and on. `k2_overrides.cfg` finds the module by itself,
+nothing has to be added to `printer.cfg`. Set `dynamic_bed_mesh` to `1` in your
+`00_user_config.cfg` and calibrate as described there. If a firmware update removes the
+module, Klipper starts without it and prints soak as usual; copy the two files again.

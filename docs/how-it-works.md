@@ -27,7 +27,7 @@ printer but pass everything straight through to the stock macros.
 
 ```mermaid
 flowchart TD
-    start(["START_PRINT from the slicer"]) --> plan["<b>Plan</b><br/>material, plate, bed temperature;<br/>settings from the config, K2_TUNE and K2_* params"]
+    start(["START_PRINT from the slicer"]) --> plan["<b>Plan</b><br/>material, plate, bed temperature;<br/>settings from the config, K2_HEAT_SOAK_CALIBRATE and K2_* params"]
     plan --> soakq{"Heat soak?"}
 
     soakq -->|"no: the app just measured,<br/>small print, or soak_minutes 0"| stock
@@ -90,7 +90,7 @@ many mm per minute: after 7 minutes at the earliest (so it needs `soak_minutes`
 above 7) and after `soak_minutes` at the latest.
 
 Some beds look quiet for the first minutes and deform later (seen on a K2 Plus
-with a 5 mm aluminium plate at 70 °C); there it would stop too early. `K2_TUNE`
+with a 5 mm aluminium plate at 70 °C); there it would stop too early. `K2_HEAT_SOAK_CALIBRATE`
 checks your bed for that and suggests `0` if it happens.
 
 ### Small prints
@@ -159,12 +159,62 @@ movement onto this print's Z-offset (`0.5` = half). It only acts from 0.005 mm o
 movement (below that it's probe noise and less than one Z step), only for this
 print, at most `mesh_stable_tolerance`, and never below `min_z_offset`.
 
+## Dynamic bed mesh
+
+Experimental, off by default; how to set it up is in
+[Tuning](tuning.md#dynamic-bed-mesh-experimental). This is the maths behind it, you
+don't need it to use it.
+
+The sensor says 50 °C long before the whole bed is warm. The rest warms up over hours,
+and the bed keeps changing its shape meanwhile. The `dynamic_bed_mesh` module estimates
+how warm the bed is inside and moves each point of a freshly measured mesh accordingly.
+
+**1. How warm is the bed inside?** Two temperatures are followed, every 5 seconds. `T`
+is the bed sensor, `x1` follows it within minutes, `x2` follows `x1` and takes much
+longer:
+
+```
+x1 += (T  - x1) * (1 - exp(-dt / fast))
+x2 += (x1 - x2) * (1 - exp(-dt / slow))
+```
+
+**2. How far has a point moved since the mesh?** `a` and `b` are its millimeters per °C.
+Every mesh point has its own, they come from your calibration:
+
+```
+dz = sum of  a * (x1 - x1 at the mesh)  +  b * (x2 - x2 at the mesh)
+```
+
+The sum runs over several pairs of time constants (`fast` 2 to 20 minutes, `slow` 20 to
+300), those that fit your calibration best. One pair alone would claim to know the slow
+part better than a short calibration can.
+
+**3. Limits.** No point rises more than 25 % plus 0.01 mm beyond what the calibration
+saw, and never more than `max_correction` (0.5 mm).
+
+**An example.** One K2 Plus, bed at 50 °C, started cold. At the mesh `x1` was 27 °C and
+`x2` 23 °C. In the middle of the bed all `a` add up to 0.0053 and all `b` to 0.0058. Once
+everything has reached 50 °C, the middle should have risen by
+
+```
+0.0053 * (50 - 27) + 0.0058 * (50 - 23) = 0.28 mm
+```
+
+After 85 minutes the module was at 0.21 mm. That bed isn't a stock one, so expect other numbers
+on yours.
+
+**What is uncertain.** A calibration sees the first 30 to 60 minutes; everything after
+that is calculated, not measured. If the bed was already warm at the mesh, the module
+also compares the shape it measured with the one it expected and corrects its estimate
+of `x2`. When it can't tell how warm the bed is inside, it does nothing and the print
+soaks as usual.
+
 ## What you see during a print
 
 All messages start with `[K2_OVERRIDES]`. A typical start:
 
 ```
-[K2_OVERRIDES] tune_profile good: no K2_TUNE result for 70C (run K2_TUNE BED_TEMP=70), using the config
+[K2_OVERRIDES] tune_profile good: no K2_HEAT_SOAK_CALIBRATE result for 70C (run K2_HEAT_SOAK_CALIBRATE BED_TEMP=70), using the config
 [K2_OVERRIDES] Plan: PETG on High Temp Plate, bed 70C, mesh load bed_mesh_70c_0c_high_temp_plate (check 0.025 mm), soak 5.0 min, Z-offset 0.007
 [K2_OVERRIDES] Heat soak: bed to 70C, then 5.0 min, print paused meanwhile
 [K2_OVERRIDES] Bed at 70C, soaking 5.0 min
@@ -175,5 +225,5 @@ All messages start with `[K2_OVERRIDES]`. A typical start:
 ```
 
 The `Plan:` line sums up everything decided for this print. The first line only
-appears while there is no [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer)
+appears while there is no [`K2_HEAT_SOAK_CALIBRATE`](tuning.md#tuning-the-settings-for-your-printer)
 result for that bed temperature.

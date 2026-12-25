@@ -83,17 +83,18 @@ its variants, e.g. ABS-GF.
 |---|---|---|
 | `z_offset` | `0` | Z-offset in mm, applied at the end of the start sequence. Larger = nozzle farther from the bed. |
 | `min_z_offset` | `-0.05` | Lowest Z-offset ever applied. |
-| `soak_minutes` | `15` (PETG `25`, ABS and ASA `35`) | [Heat soak](how-it-works.md#heat-soak) once the bed is at temperature, `0` = none. Always the maximum: a [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer) result shortens it where your bed settles sooner. |
+| `soak_minutes` | `15` (PETG `25`, ABS and ASA `35`) | [Heat soak](how-it-works.md#heat-soak) once the bed is at temperature, `0` = none. Always the maximum: a [`K2_HEAT_SOAK_CALIBRATE`](tuning.md#tuning-the-settings-for-your-printer) result shortens it where your bed settles sooner. |
 | `soak_stable_mm_per_min` | `0` | [Dynamic soak](how-it-works.md#dynamic-soak): start once the bed rises no faster than this, `0` = off. Needs `soak_minutes` above 7. |
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
 | `small_print_max_size` | `150` | A small print must also be at most this many mm wide and deep, all objects and the prime tower together, `0` = no limit. |
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
-| `bed_follow` | `0` | `1` = no heat soak where the experimental `bed_follow` module (installed separately) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a `K2_TUNE` at this bed temperature or higher; otherwise soak and cache as usual. |
+| `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed by the bootstrap once this is `1` in the file on the stick) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](tuning.md#dynamic-bed-mesh-experimental) at this bed temperature or higher; otherwise soak and cache as usual. |
+| `dynamic_bed_mesh_soak_minutes` | `0` | Only with `dynamic_bed_mesh`: soak this many minutes before the fresh mesh. The bed moves most at the beginning, so the module has less left to predict. `0` = start at once. Never longer than `soak_minutes`, which stays the soak for prints the module can't follow. |
 | `mesh_check_tolerance` | `0.025` | How many mm a [cached mesh](how-it-works.md#bed-mesh-cache) may be off before it is measured again, `0` = no check. |
 | `mesh_max_uses` | `20` | Measure a cached mesh again after this many prints, `0` = never. |
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |
 | `mesh_drift_correction` | `0.5` | Part of that movement added to the print's Z-offset, `0` = off. |
-| `tune_profile` | `'good'` | `off`, `good` or `best`: [use the `K2_TUNE` results](tuning.md#using-the-results). One value for all prints. |
+| `tune_profile` | `'good'` | `off`, `good` or `best`: [use the `K2_HEAT_SOAK_CALIBRATE` results](tuning.md#using-the-results). One value for all prints. |
 
 The `screw_*` settings of `K2_SCREWS_TILT` are listed under
 [Leveling the bed screws](tuning.md#leveling-the-bed-screws).

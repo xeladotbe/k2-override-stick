@@ -35,9 +35,12 @@ k2-override-stick/
 │   ├── 20_bed_mesh.cfg           # BED_MESH_CALIBRATE / BED_MESH_CALIBRATE_START_PRINT hooks, K2_CLEAR_MESH_CACHE
 │   ├── 30_print_flow.cfg         # START_PRINT, soak, start sequence, Z-offset
 │   ├── 40_print_hooks.cfg        # END_PRINT, PRINT_PREPARE_CLEAR, RESUME_EXTERNAL_PROCESS, PRINT_TEMP_SET
-│   ├── 50_tune.cfg               # K2_TUNE: measures the bed, suggests soak and tolerances
+│   ├── 50_calibrate.cfg          # K2_CALIBRATE_STOP, the state both calibrations share, the old K2_TUNE names
+│   ├── 51_heat_soak_calibrate.cfg # K2_HEAT_SOAK_CALIBRATE: measures the bed, suggests soak and tolerances
+│   ├── 52_dynamic_bed_mesh_calibrate.cfg # K2_DYNAMIC_BED_MESH_CALIBRATE: measures the bed for the dynamic_bed_mesh module
 │   ├── 60_screws.cfg             # K2_SCREWS_TILT: minutes per leveling screw
 │   └── 70_maintenance.cfg        # K2_MAINTENANCE: moves that spread fresh grease
+│   (modules/dynamic_bed_mesh.py + .cfg: the Klipper module and its section, installed on demand by bootstrap.sh)
 ├── LICENSE
 └── docs/DESIGN.md
 ```
@@ -248,15 +251,27 @@ idle ─────────────── START_PRINT ─────�
      mesh step, no soak.
    - `adaptive`: small print with `small_print_adaptive_mesh: 1`; calibration
      with `GCODE_FILE=` around the print, no cache, no soak.
-   - `follow` (ADR-038): `bed_follow: 1` and a print that would soak (`load`
-     or `calibrate`); the `bed_follow` module is installed, calibrated up to
+   - `dynamic` (ADR-038, called `follow` until 2026-12-24): `dynamic_bed_mesh: 1` and a print that would soak (`load`
+     or `calibrate`); the `dynamic_bed_mesh` module is installed, calibrated up to
      `mesh_temp` (`up_to` in its status) and knows the bed's past (`unsure`
-     <= 0.01). A plain `BED_MESH_CALIBRATE_STOCK` for this print only
+     <= 0.02). A plain `BED_MESH_CALIBRATE_STOCK` for this print only
      ('default'), no soak, no reference points, no drift check; the cache stays
      as it was (the mesh is of a bed that has not settled). Otherwise
      `follow_why` says why, the console too, and the print soaks as usual.
-     `_K2_BEGIN` sends `BED_FOLLOW ENABLE=` with the setting on every print, so
-     with 1 the module also follows `stock` and `adaptive` meshes.
+     The module can still refuse the fresh mesh. `_K2_START_STOCK` (after the
+     mesh) and `_K2_FINALIZE` (Creality's start can load a profile) check its
+     status `ready` (ADR-047). If not, `_K2_NO_FOLLOW` puts the plan's `instead`
+     (mesh, soak, checks as without the module) back and `_K2_SOAK_BEGIN` pauses
+     for the usual soak. `_K2_BEGIN` must not call `_K2_CONTINUE` through
+     `_K2_SOAK_BEGIN`: Klipper refuses recursive macros. In a print already paused
+     by an error and resumed it can't soak, then it only warns.
+     `dynamic_bed_mesh_soak_minutes` (ADR-051, default 0) puts a fixed soak before the
+     mesh, never longer than the one in `instead`. If the module then refuses the
+     mesh, the tick (`_K2_SOAK.tick`) goes back to soaking for the rest of `instead`
+     and `_K2_SOAK_OVER` does not resume yet; after a pressed resume it only warns.
+     `_K2_BEGIN` sends `DYNAMIC_BED_MESH ENABLE=` with the setting on every print, so
+     with 1 the module also follows `stock` and `adaptive` meshes (if the print
+     stays in the cells probed for it, ADR-046).
    - `load`: the profile exists and is still good (a small print then skips the
      soak; before, a profile that merely existed was enough, so a small print
      whose mesh was worn or marked unstable measured a full mesh on a bed that
@@ -319,9 +334,9 @@ idle ─────────────── START_PRINT ─────�
      cached anyway. No reference, or one at other coordinates (`mesh_min`/
      `mesh_max` changed): re-measure once (meshes cached by 0.7.x). Without
      `mesh_min`/`mesh_max` there are no points: `mesh_refs`/`mesh_check` stay
-     off, the cache loads unchecked, `_K2_PLAN` warns. K2_TUNE measures the
-     same check `PROBE` against `PROBE` since 2026-12-02 (see "K2_TUNE"), so
-     a K2_TUNE run is also the validation test. Open: the default
+     off, the cache loads unchecked, `_K2_PLAN` warns. K2_HEAT_SOAK_CALIBRATE measures the
+     same check `PROBE` against `PROBE` since 2026-12-02 (see "K2_HEAT_SOAK_CALIBRATE"), so
+     a K2_HEAT_SOAK_CALIBRATE run is also the validation test. Open: the default
      `mesh_check_tolerance` (0.025) waits for that run's numbers.
 
      **No Z-offset shift, one tolerance** (2026-11-16). Until then a mesh that
@@ -370,7 +385,7 @@ idle ─────────────── START_PRINT ─────�
      minutes, from `_K2_SOAK.waited`, which `_K2_FINISH_WAIT` sets) for
      `K2_STATUS` and `K2_REPORT`, because the console buffer is gone within
      minutes on this firmware. `K2_REPORT` prints them with the printer.cfg
-     values the stick depends on, the resolved settings and K2_TUNE's core
+     values the stick depends on, the resolved settings and K2_HEAT_SOAK_CALIBRATE's core
      numbers as one block for bug reports; without file names, since people
      paste it in public.
    - `calibrate`: no profile yet; calibrated with `PROFILE=<name>`.
@@ -469,7 +484,7 @@ idle ─────────────── START_PRINT ─────�
      the promise of ~1 s (2026-11-13). The `G28` before the first
      probe still blocks, but only for its own duration.
    **Dynamic soak** (`soak_stable_mm_per_min` > 0, `_K2_SOAK.dynamic`). On
-   2026-10-07 (`K2_TUNE`, cold start, 70 °C, 5 mm aluminium plate) the middle
+   2026-10-07 (`K2_HEAT_SOAK_CALIBRATE`, cold start, 70 °C, 5 mm aluminium plate) the middle
    rose ~0.003 mm/min for the first 5 minutes and ~0.01 mm/min 10–20 minutes
    in, with a second quiet spell at 6-8 minutes. A short window (2 minutes
    against the 2 before) would have ended a cold soak after 3 minutes, and
@@ -478,7 +493,7 @@ idle ─────────────── START_PRINT ─────�
    that rule also held back beds that really settle in minutes and misjudged a
    bed preheated just before. Now the window is 3-minute means 5 minutes apart
    (earliest end minute 7): on that curve 0.003 mm/min ran to minute 29 cold,
-   a warm bed ends at 7. `K2_TUNE` replays it on its cold-start curve from the
+   a warm bed ends at 7. `K2_HEAT_SOAK_CALIBRATE` replays it on its cold-start curve from the
    tier's rate down to 0.002 and suggests the largest rate that doesn't stop
    before the bed settled (2026-10-07: good 0.0035, best 0.003), or `0` if
    none. When dynamic: on reaching the
@@ -494,23 +509,23 @@ idle ─────────────── START_PRINT ─────�
    ends the soak (`soak_end` 0). Earliest end: minute 7.
 
    Considered and not built (2026-11-16): ending the soak at once when the
-   four corners already match the shape `K2_TUNE` measured on the settled
+   four corners already match the shape `K2_HEAT_SOAK_CALIBRATE` measured on the settled
    bed. It would judge the shape only, not the rise of the middle, and at
    minute 0 there is no rise to judge. The dome was added on 2026-10-12: a
    bed that had cooled to 37 °C after a print and was heated back to 50 °C
    within a minute had a quiet middle (0.0018 mm/min) at minute 7, but the
    cached-mesh check right after found the edges +0.03 to +0.09 higher than
    in the mesh of the warm bed (shape 0.046), and the mesh measured instead
-   caught the dome while it was still growing. Same reasoning as `K2_TUNE`'s
+   caught the dome while it was still growing. Same reasoning as `K2_HEAT_SOAK_CALIBRATE`'s
    settling criterion: the shape is what the mesh must match. A corner round
    costs ~15 s. Per corner, not the corner mean: a stock bed can be bent
    like a potato chip (two opposite corners up, two down), and then the
    mean stays flat while the shape changes. Probe noise per corner rate is
    ~0.0012 mm/min (single probes, 5 minutes apart), so 0.004 is ~3x that.
-   `K2_TUNE`'s replay below still only uses the middle; the corner
+   `K2_HEAT_SOAK_CALIBRATE`'s replay below still only uses the middle; the corner
    condition can only end a soak later, never earlier. So a soak of 7 minutes or less runs fixed, without probing (after the
    soak cap of 2026-10-11 a 5-minute soak with a tuned rate probed every
-   minute for nothing). `K2_TUNE` also records the bed heater power per minute, for a later
+   minute for nothing). `K2_HEAT_SOAK_CALIBRATE` also records the bed heater power per minute, for a later
    criterion that could tell a soaked plate from a cold start (falling power
    while the plate still absorbs heat).
 5. **`_K2_CONTINUE`**: phase `starting`, Creality's
@@ -547,9 +562,9 @@ idle ─────────────── START_PRINT ─────�
    visible in the UI and applied to manual moves and to `K2_SCREWS_TILT`), then the stock macro. Nothing else runs here on
    purpose: see "Firmware behavior" (MCU shutdowns at the end of a print).
 
-## K2_TUNE
+## K2_HEAT_SOAK_CALIBRATE
 
-`50_tune.cfg`, state in `_K2_TUNE`. Refuses while printing, while `_K2` isn't
+`51_heat_soak_calibrate.cfg`, data in `_K2_TUNE`, state in `_K2_CALIBRATION`. Refuses while printing, while `_K2` isn't
 idle, with the bed above 35 °C (`FORCE=1`), or with `BED_TEMP` below
 `default_bed_temp`: the plan looks a result up under
 `max(BED_TEMP, default_bed_temp)`, so a cooler one would never be found and the
@@ -558,7 +573,7 @@ hour would be wasted (2026-11-13). Nozzle off throughout: on
 0.036 but didn't change the dome, and a cold nozzle can't ooze onto the probe.
 
 1. `G28`, then 10x `PROBE` at the bed middle (std = probe noise), bed on.
-2. `_K2_TUNE_TICK` (`delayed_gcode`, so `K2_TUNE_STOP` and a starting print
+2. `_K2_TUNE_TICK` (`delayed_gcode`, so `K2_CALIBRATE_STOP` and a starting print
    get in between): every 5 s until the bed is within 1 °C, then every minute
    `PROBE` at the middle, every 5th minute also the 4 mesh corners and the 4
    edge middles (`edges`, so the curve holds all 9 reference points for
@@ -607,22 +622,67 @@ hour would be wasted (2026-11-13). Nozzle off throughout: on
    homes, suggestions; `k2_tune_runs` counts runs, Jinja has no date) and
    `_K2_TUNE_REPORT` prints it (`K2_STATUS` too).
 
-With the bed following module (`modules/bed_follow.py`, ADR-034, `'bed_follow' in
-printer`, not with `FOLLOW=0`), step 2 measures full meshes back to back instead
-of the minute probes: `BED_FOLLOW RECORD=START TARGET=` before the bed heats, then
-`_K2_TUNE_MESH` (profile `k2_tune`) until `MAX_MINUTES` (no new mesh after it, so
-about 48 min at 45), no stop when settled, because the module's prediction gets
-better with the late meshes. `_K2_TUNE_REC KIND=curve` takes each mesh's middle,
-corners and edge middles at its mid-time and interpolates the minutes since the
-previous mesh (corners and edges every 5th minute), so `_K2_TUNE_RESULT`
-computes its soak suggestion from the same kind of curve as without the module
-(the fallback when the module's check fails). `reached` then is the settle rule
-at the end, not stopping early. `BED_FOLLOW RECORD=STOP SOAK=` (soak_minutes of
-`default`) runs before step 3, whose `G28 Z` moves the zero; the module checks
-itself against that soak (ADR-036) and writes its calibration only if it passes.
-`K2_TUNE_STOP` and a starting print send `RECORD=CANCEL`. With the module the
-run takes about 65 minutes at 70 °C (2026-12-21: the user allowed 45 minutes of
-measuring at 70 °C; the final part stays, it is the fallback's data).
+Until v0.8 this was `K2_TUNE`; the old names call the new macros. The stored data
+(`k2_tune`), `tune_profile`, `K2_TUNE_PROFILE` and the internal `_K2_TUNE*` macros
+keep their names, so nobody has to measure again.
+
+## K2_DYNAMIC_BED_MESH_CALIBRATE
+
+`52_dynamic_bed_mesh_calibrate.cfg`, for the bed following module (`k2-overrides/modules/dynamic_bed_mesh.py`, called `bed_follow` until 2026-12-24,
+ADR-034, `dynamic_bed_mesh: 1`). Its own macro since 2026-12-24 (ADR-048); before,
+K2_TUNE measured full meshes for 45 minutes, computed its own curve from them and
+then did its final part, 65 minutes in all. `_K2_CALIBRATION.state` (`50_calibrate.cfg`) is shared
+(`mesh_heating`, `mesh`), so only one calibration runs at a time.
+
+`G28`, `DYNAMIC_BED_MESH RECORD=START TARGET=`, bed on, then a full mesh
+(profile `k2_tune`, removed at the end) whenever the module's status `calibrating`
+says `mesh`; `wait` = it calculates in its own thread, empty = finished, `result`
+says how. No homing in between, it would move the zero. The tick arms its timer
+before the mesh and compares `meshes` with the module's `recorded`: a mesh that
+failed ends the run with the bed off. No mesh starts that would end after the limit.
+
+When is it enough (`judge`)? The next mesh is a bad test: it was predicted equally
+well after any number of meshes (0.004-0.006 mm RMS, that is probe noise), because
+little happens in 4 minutes. What counts is the prediction for a whole print start.
+So after each mesh the module predicts how far every point moves from minute 5 to 60
+of a cold start and compares that with the prediction without the last mesh:
+enough if no point changes by more than 0.03 mm (`SURE`), from the 6th mesh on. Then
+a control: calibrated without the last 2 meshes, those must be predicted from the
+2nd one within 25 % of the movement or 0.012 mm RMS. On the recordings of the user's bed (not
+evidence for other beds): 70 °C after 6 meshes (27 min), 50 °C after 6 and 7 (27 and
+31 min), control off by 0.007-0.010 mm RMS. Simulated beds with time constants of 8
+to 90 min passed after 6 meshes, off by at most 0.01 mm at the middle; one moving without a
+pattern was refused after 42 min.
+
+Above 70 °C at least one mesh more per 10 °C and 5 minutes more, up to 9 meshes and
+60 minutes from 100 °C on (`effort`, ADR-050). The time constants don't depend on the
+temperature, but the movement grows with it and the error of an early calibration
+too: the three recordings scaled to 100 °C (noise unchanged, not a real measurement)
+stopped after 7 meshes with the worst point off by 0.021-0.068 mm against the fit of all
+12, after 9 by 0.013-0.029.
+
+The control replaces the comparison with a soak of `soak_minutes` (ADR-036), which
+needed more meshes and failed a good calibration when a long soak was configured. A
+refused run no longer removes the calibration from before.
+
+A bed that moves less than 0.02 mm (`NEEDED`) in that hour is `still` (ADR-049):
+`dynamic_bed_mesh.json` then holds only `still: <temp>`, a calibration from before goes to
+`.old` (another bed was fitted, following it would add a movement that no longer
+exists), and the status says `still_to`. `_K2_PLAN` skips the soak for it, with the
+cache and its checks as usual. Only a run from cold proves that (at most 37 °C and
+4 °C above the chamber): with `FORCE=1` on a settled bed the module asks for a cold
+start and changes nothing. If `_K2_MESH_VERIFY` marks a mesh as measured on a moving
+bed, the next print soaks again; a later run that sees the bed move removes `still`.
+
+How far a point may be raised comes from the calibration: what it rose there plus
+25 % and 0.01 mm, never more than `max_correction` (ADR-053; 0.5 mm, 0.05 to 1, in
+`[dynamic_bed_mesh]` in `dynamic_bed_mesh.cfg` next to `printer.cfg`, which no update overwrites). The file
+keeps the measured value, so a change needs a restart but no new calibration. Until 2026-12-24 the
+limit was fixed at 0.25 mm; on the user's 70 °C calibration 63 of 81 points ran into that
+unnoticed. 0.5 mm just covers the first hour of that bed scaled to 100 °C. If
+points reach it, the result of the calibration says so. Too much correction
+upwards only lifts the nozzle; downwards the limit stays the measured fall plus
+0.02 mm.
 
 One calibration covers every bed target up to the measured one plus
 `target_tolerance` (ADR-037): the model is linear in °C, so a 70 °C run also
@@ -639,13 +699,186 @@ leaves up to 0.05 mm). Checked when the predicted change is at least 0.01 mm RMS
 over at least 9 shared points; it passes when 50-150 % of it happened (the user's
 bed, 2026-12-21, 70 °C calibration on 50 °C runs: 67-106 % over all mesh pairs,
 69-103 % with the tilt left out; worst-point ratios scattered 0.4-1.2,
-too much for a check). Two misses in a row move `bed_follow.json` to `.old`, the
-module does nothing until K2_TUNE measures again. Not checked while recording or
+too much for a check). Two misses in a row move `dynamic_bed_mesh.json` to `.old`, the
+module does nothing until K2_DYNAMIC_BED_MESH_CALIBRATE measures again. Not checked while recording or
 fitting a calibration.
 
-An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_TUNE`
-refused, `K2_TUNE_STOP` said "not running", and only a Klipper restart helped,
-with the bed still hot. `K2_TUNE_STOP` is therefore accepted in `final` too and
+Only meshes taken within the time the calibration measured count (ADR-052,
+`minutes` in the file; 50 for older files). The sign is how close the slow warmth
+x2 is to the fast one x1: it grows with the time the bed is warm and does not
+depend on the temperature; a cooling bed is beyond it too. Longer warmth is only
+extrapolated. On the user's bed (2026-12-24, 50 °C) a cold start against a bed
+after a 4 h print read 47 %: the first 45 min fit to about 5 µm, but the model
+said 33 µm of dome for the warm bed and 23 µm were measured. A second such
+pair would have thrown away a calibration that is right where the first layer
+needs it. Such a pair is left out (klippy.log only) and changes no miss count.
+So the check speaks less often: two cold starts at the same minute predict no
+change either. Misses are stored as `misses`; `strikes` of the old rule is ignored.
+
+How warm the bed is inside, read from the mesh (ADR-054): after a long print and a
+pause the time is a poor guess for x2. On 2026-12-24 (12:46, second trial print) the
+module took the bed for nearly warmed through, the mesh had the shape of about an
+hour of heating, the last printed patches at the rear came out too close. The
+calibration now keeps the shape of the cold bed (`rest`, `cold`). A fresh
+mesh minus that shape, without shift and tilt, is compared with what 2 min to 10 h
+of heating would give. The better the best one fits than the time does
+(1 - (rms mesh / rms time)^2), the more it moves x2. Only for a bed that was warm for
+longer than the calibration measured, or is cooling (the rule of ADR-052): after a cold
+start the time is right, and a bed 2 C colder than at the calibration was mistaken
+for a warmer one. Only fresh points count, and only if they show enough of the dome (RMS of
+the shape between 29 min and 10 h of heating x root of the number of points at least
+0.07 mm; a full mesh of the user's bed has 0.23): below that, cut-outs of the recorded
+meshes were sometimes up to 0.03 mm off, above it as good as the full mesh. So a
+small adaptive mesh keeps the time. This `lag` fades with the slow time constants and is kept in the state file
+for a power cut. No use: a fit worse than 0.015 mm RMS (screws turned, another plate),
+a bed that is not heated, a file without `rest`. It changes no point
+by more than 0.03 mm in 30 min. Recorded runs over 25 min: cold starts
+unchanged, warm start 13 instead of 19 and 8 instead of 12 um RMS. One bed only.
+The second trial print would have got 0.008 mm more in the middle after 25 min.
+
+**Installing the module** (ADR-056). `bootstrap.sh` copies `modules/dynamic_bed_mesh.py`
+and `.cfg` into Klipper's `extras` folder, only while `dynamic_bed_mesh: 1` stands
+somewhere in the user's settings; nobody else gets extra Python code in Klipper. Klipper
+refuses to start at a section whose module is missing, and `/usr/share` belongs to the
+firmware while `printer.cfg` doesn't. So the section lies next to the module and
+`k2_overrides.cfg` includes it with a wildcard (`.cf?`; a `[g]` would end Klipper's
+section heading early): a firmware update that removes one removes both. The user's own
+`dynamic_bed_mesh.cfg` next to `printer.cfg` is read from there, so it can't stop
+Klipper either. Before copying, Klipper's own Python has to compile the module and
+import numpy. If Klipper doesn't start after the first installation, the section is
+taken out again; if that helps, this version is remembered in `module_failed` and not
+tried again. Klipper keeps a loaded module across `FIRMWARE_RESTART`, so an update asks
+for a power cycle. Switched off again, only the section goes.
+
+**`DYNAMIC_BED_MESH REPORT=1`** (ADR-056, called by `K2_REPORT`) writes
+`dynamic_bed_mesh_report.json`: model, firmware, version, calibration with its raw
+meshes, collected meshes, status. Every value is picked by name and the state file is
+left out, since it holds the name of the printed file. Nothing is sent: users attach
+the file themselves. Not during a print, and in a thread.
+
+Collected meshes (ADR-055): a calibration of 30 to 50 minutes shows the first hour
+well, but not where the bed ends up: cut to 27-51 min, the user's recording gave a
+rise of 0.11-0.12 mm by minute 35, but 0.16-0.31 mm after 10 h. Only a bed that was
+warm for long can show that. So every complete mesh is kept in
+`dynamic_bed_mesh_meshes.json` with the bed temperatures of the day before it (the
+last 30, written by a thread 15 s later, so a grid Creality replaces is not kept).
+Nothing uses them yet. They show the shape only: every print homes again.
+
+Probe times: the module wraps `probe._probe` (Klipper's `probe.py`, the one
+function every probe goes through, also Creality's own mesh) and notes time and
+position; it does not read console text. Probes more than 60 s apart start a new
+run; a fresh grid from `set_mesh` uses the run just before it (its last probe at
+most 60 s before the grid) once, so a profile loaded after it is not taken for
+fresh. An empty mesh keeps the probes: Creality's own mesh ("Print Calibration"
+in the app, "Region Levelling" in the compiled `prtouch_v3_wrapper`) loads the
+`default` profile with its own `BED_MESH_PROFILE`, probes column by column and
+set the module's state to "no mesh" in between. On 2026-12-22 the module, which
+then read the console's "probe at" lines and threw them away on an empty mesh,
+matched none of the 81 points of such a mesh and did nothing. Without `_probe`
+(a firmware that renames it) the module says so and follows nothing.
+On 2026-12-23 the hook matched 81 of 81, but Creality set a second grid 80 ms
+after the first (after `[BED_MESH_FALL_COMP]`) and the module dropped it as not
+fresh. A grid within 5 s of a probed one, without probing in between and not
+from a profile load, now replaces it with the same probe times; the run time
+check is not made against the replaced grid and the calibration records only
+the first.
+
+A mesh for one print (ADR-046): with `GCODE_FILE=` ("Print Calibration", our
+`adaptive`) Creality keeps the 9x9 grid and probes only a closed block of points
+around the objects plus some at the front left; the others most likely keep the
+values of `default`. On 2026-12-24 that was 22 of 81, X 90-260 Y 132.5-217.5 for an
+object at X 94-256 Y 142-208, probed before the print started. The module used to
+want half of the points and did nothing. Now such a mesh is followed if every cell
+an object's outline (`exclude_object`) lies in has fresh corners. The outlines are
+only known once the print runs, so until then it waits. Without outlines, or with an
+object outside, it does nothing. A skirt or brim is not in the outlines. The old
+points get the same correction as if they were fresh: it is smooth over the bed, so
+there is no step at the border, and nothing is printed there. The run time check
+compares only points that were fresh in both meshes, the state file says which
+(`fresh`), and a calibration still records only meshes with at least half of the points.
+
+The bed's past (state file) is restored at the first timer tick with a real
+bed reading, not at `klippy:ready`: at ready the bed heater often still says
+0.0 °C (after a power on and after most Klipper restarts; the restart test of
+2026-12-22 restored a 2 min gap, too short to show it). On 2026-12-23 the
+module restored a night with 0 °C, its slow warmth sat near 0 °C for hours, and
+the coverage check refused the next mesh ("the bed comes from 7 to 40 C").
+Until the reading comes the status says "waiting for the bed temperature" and a
+mesh is not followed.
+
+A K2's unheated bed sensor swings by up to 1.6 °C around the true value (logs of
+2026-12-20 to 23, irregular, often about 45 s). A single reading is off by up to
+1.6 °C, an average over 1 min by 1.3, over 5 min by 0.5 (95 %: 0.3). With one
+reading at the save and one at the start the past stayed "unknown" even after a
+night. The module therefore saves an average, and for up to 5 min after the
+start (until the bed is heated or probed) works the past out again from the
+state file and the average so far, with the error of that average added to both
+ends. The state file is not written in that time; so it also survives a clock
+that is set late (no battery). "Unknown" is half the distance between the two
+ends, because the correction uses their middle.
+
+After 6 h or more without heating the first reading is enough: bed and chamber
+are then equally warm, and their sensors differ by a fixed amount (this K2: bed
+0.8 to 1.2 °C lower on five starts). The module learns that difference at the
+first such start and then takes the bed's temperature from the steady chamber
+sensor, unless the bed's own reading contradicts it (heated chamber).
+
+In between the bed is still warmer than the chamber. That lead fades evenly
+(measured time constant 33 to 41 min), and the chamber sensor hardly swings
+(at most 0.4 °C around its 5 min average, the bed's more than 1.5 °C). The
+module learns the time constant once, while a bed cools after heating with the
+power on (first value when half the lead is left, better one at a quarter), and
+allows 25 % less to 35 % more. After a start it works out the bed's temperature
+from the chamber sensor, the learnt difference and the lead that is left; the
+bed's own reading only has to agree. Until both numbers are learnt the average
+above is used.
+
+The limit for "unknown" is 0.02 mm (0.01 until 2026-12-23): a worst case, with
+0.01 a break of one to three hours needed minutes of readings.
+
+Replayed on those logs with 108 power cuts of 5 to 110 min on an unheated bed,
+with both numbers learnt: all known at the first reading, the warmth at most
+0.011 mm off (against the model's own warmth from the whole log, not against
+meshes). In a simulation up to 5 h off are known at once too, except when the
+power goes off within about 5 min after a print at 60 to 70 °C (10 min for a
+bed that cools slower) and comes back one to three hours later: up to 3 min. While
+the past is unknown a print soaks as before; nothing waits for the module.
+
+Power cut during a print: Creality continues in `gcode_move`'s
+`cmd_CX_RESTORE_GCODE_STATE` (heats, homes X and Y, finds Z at its lower end
+stops with `ZDOWN`, loads the profile `default`, goes on at the saved place of
+the file; START_PRINT does not run). A loaded profile is not followed, so the
+correction would be gone in the middle of the print, and `default` can be an
+older mesh. While a followed print runs the state file therefore also holds its
+file name, probed mesh, the warmth at each probe and the last correction. The
+module wraps that function: a mesh loaded inside it is replaced by the saved
+one if file and grid fit, first with the last correction, then following. If the
+past is unknown after a long cut the last correction stays until it is known.
+Another print, or a mesh loaded while printing, forgets the saved one. Checked
+in the simulation only (code read from firmware 1.1.8.0). How exactly `ZDOWN`
+finds the old Z again is Creality's part, the module can't correct it.
+
+Resources: a step takes well under 1 ms on a PC, a mesh update 0.6 ms (every
+10 s at most, and only when a point changes by 0.002 mm). The state file (about
+10 KB, one file, replaced as a whole and synced, by a thread) is written every
+minute while the bed is heated, else every 10 min. The minute log is off unless
+`log: True`, and starts over at 200 KB. An error puts the probed mesh back, but
+during a print the last correction stays until the print is over (ADR-047): a
+jump back would push the nozzle up to 0.5 mm into the print. For the same reason
+the height changes by at most 0.01 mm per update (10 s) during a print, also when
+following is switched on or off. A bed at temperature moves far slower.
+After three errors the module stops until the next start, and on a firmware it does not
+know it does not start at all. No error of its timer or hooks reaches Klipper.
+
+Without a usable state file the bed counts as settled only when bed and chamber
+have both been steady for 30 min (10 min averages within 0.2 °C) and are within
+2 °C. "Not warmer than the chamber" alone was tried and is wrong: on 2026-12-21,
+75 min after a 50 °C bed, bed and chamber were both at 29 °C and the slow part of
+the bed still made 0.05 mm.
+
+An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_HEAT_SOAK_CALIBRATE`
+refused, `K2_CALIBRATE_STOP` said "not running", and only a Klipper restart helped,
+with the bed still hot. `K2_CALIBRATE_STOP` is therefore accepted in `final` too and
 then runs the usual abort. It can only get the gcode mutex once that blocking
 part is over, so in `final` it always means the part died (2026-11-13).
 
@@ -691,7 +924,7 @@ became *best* through data migration 1 (see "Stick, bootstrap and boot").
 
 `60_screws.cfg`, the procedure used by hand on 2026-10-11 to level the plate
 again after the standoff test. Refuses while printing, while `_K2` isn't idle
-or while `K2_TUNE` runs. `G28` if not homed, `Z_TILT_ADJUST` if `[z_tilt]` is
+or while `K2_HEAT_SOAK_CALIBRATE` runs. `G28` if not homed, `Z_TILT_ADJUST` if `[z_tilt]` is
 configured (before it, up to 1 mm of left/right tilt that the two Z motors
 correct anyway would end up in the advice), `G28 Z`, then `PROBE` at the mesh
 middle, each screw point (`screw_positions`, default the `[bed_mesh]` corners,
@@ -732,13 +965,13 @@ adds Close and shows it). Close runs `_K2_PROMPT_CLOSE` (`action:prompt_end`).
 `70_maintenance.cfg` (ADR-030, #12). Creality's maintenance menu only reminds
 to lubricate (`MAINTENANCE_ITEM_PARAM`, 500 h) and moves nothing. The moves
 are the ones the user ran by hand on 2026-12-14 after a squeak during
-`K2_TUNE`, a week after cleaning and greasing: bed down (Z 350), 5 laps around
+`K2_HEAT_SOAK_CALIBRATE`, a week after cleaning and greasing: bed down (Z 350), 5 laps around
 5..345 at F6000, both diagonals, head to the middle, 3x Z 5 <-> 350 at F600,
 about 5 minutes. The macro takes the limits from `toolhead.axis_minimum/maximum`
 (XY 5 mm inside the larger of 0 and the minimum, Z top 10 mm below the maximum
 like Creality's `zmax_safe_pox_diff`), so on the K2 Plus it runs 5..347.5 /
 5..347 and Z 5..350, and a K2 Pro gets its own travel. Refuses like
-`K2_SCREWS_TILT` (print, `_K2` not idle, `K2_TUNE` state not idle); no state of
+`K2_SCREWS_TILT` (print, `_K2` not idle, `K2_HEAT_SOAK_CALIBRATE` state not idle); no state of
 its own: the macro holds the G-code queue until it is done. `G28` only if not
 homed. The moves run inside `SAVE_GCODE_STATE`/`RESTORE_GCODE_STATE` (G90).
 The end message is a separate macro so it renders after `M400`.
@@ -762,7 +995,7 @@ The end message is a separate macro so it renders after `M400`.
 an error in a print Klipper calls neither `CANCEL_PRINT` nor `END_PRINT`, and
 `PRINT_PREPARE_CLEAR` deliberately doesn't reset in phase `starting`. The phase
 could therefore stay at `heating`, `soaking`, `starting` or `printing` with no
-print running, and `K2_TUNE`, `K2_SCREWS_TILT` and `APPLY_MATERIAL_Z_OFFSET`
+print running, and `K2_HEAT_SOAK_CALIBRATE`, `K2_SCREWS_TILT` and `APPLY_MATERIAL_Z_OFFSET`
 refused until a Klipper restart. Each of them now compares the phase with
 `print_stats` and, when it is left over, calls `_K2_PHASE_SYNC` (`00_state.cfg`)
 instead of refusing: one warning, then `_K2_RESET`. They test the condition
@@ -802,7 +1035,7 @@ headings (comments are lost there), else copied byte for byte.
 **The list of settings** (v0.9.0) is `_K2_SETTINGS.schema` in `00_defaults.cfg`,
 next to the defaults: per setting `per_material` (resolved by `_K2_PLAN`,
 allowed under any `[k2_settings ...]` heading and as `K2_<NAME>=`),
-`off_at_zero` (a 0 stays even where `K2_TUNE` suggests a value) or `choices`
+`off_at_zero` (a 0 stays even where `K2_HEAT_SOAK_CALIBRATE` suggests a value) or `choices`
 (one value for all prints, `[k2_settings default]` only); a setting with
 neither is advanced notation only (`screw_*`). `_K2_PLAN` and `user_config.py`
 (`Schema`, from the defaults file the bootstrap passes anyway) both read it;
@@ -882,21 +1115,21 @@ user chose a single switch over per-material values; `K2_TUNE_PROFILE=` on the
 temperature (`max(BED_TEMP, default_bed_temp)`, exact match: the bed behaves
 too differently between 50 and 70 °C to borrow), that tier's values replace
 `soak_minutes` (see below), `mesh_stable_*`, `soak_stable_mm_per_min` and `mesh_check_tolerance`
-(source `K2_TUNE <tier> <temp>C`). Exception (user decision 2026-10-11, after
-`K2_TUNE` 50 °C suggested 15 min where 5 gave good PLA first layers):
+(source `K2_HEAT_SOAK_CALIBRATE <tier> <temp>C`). Exception (user decision 2026-10-11, after
+`K2_HEAT_SOAK_CALIBRATE` 50 °C suggested 15 min where 5 gave good PLA first layers):
 `soak_minutes` from the config is a cap, the tuned soak only applies if it is
-shorter; otherwise the source reads `config, K2_TUNE <tier> <temp>C suggests
+shorter; otherwise the source reads `config, K2_HEAT_SOAK_CALIBRATE <tier> <temp>C suggests
 <n>` (`Plan:` line, `K2_STATUS`; `from PETG, …` for PETG-CF). A `K2_SOAK_MINUTES=` param still sets it
 outright. Second exception: `mesh_check_tolerance` and
 `mesh_stable_tolerance` set to 0 in the config stay 0, since 0 means "don't
 check" and their default is not 0, so a 0 can only be deliberate; the source
-then reads `config (0, off), K2_TUNE … suggests <n>`.
+then reads `config (0, off), K2_HEAT_SOAK_CALIBRATE … suggests <n>`.
 Before, `tune_profile` switched a check the user had turned off back on (2026-11-13). `soak_stable_mm_per_min` is not in that group: its default
 *is* 0, so a config 0 can't be told from an unset value. Results saved before
 the tiers existed
 count as *best*. A missing result or an unknown value gets a console line and
 the config values; a missing temperature at a real print is also added to
-save_variables `k2_tune_missing` (`K2_STATUS` lists it, `K2_TUNE` for that
+save_variables `k2_tune_missing` (`K2_STATUS` lists it, `K2_HEAT_SOAK_CALIBRATE` for that
 temperature removes it).
 
 Then the `K2_*` params from the `START_PRINT` line win, most specific last:
@@ -1013,7 +1246,7 @@ with soak + 120 s and the heaters switched off mid-soak.
 - `BED_MESH_CALIBRATE` with `PROBE_COUNT=`/`MESH_MIN=`/`MESH_MAX=` shuts
   Klipper down (`IndexError` in the closed-source `prtouch_v3_wrapper.py`,
   2026-10-01): only the configured 9x9 grid works. Other grids: single
-  `PROBE`s (`G1 Z5`, move, `PROBE`), as `K2_TUNE` does.
+  `PROBE`s (`G1 Z5`, move, `PROBE`), as `K2_HEAT_SOAK_CALIBRATE` does.
 - 9x9 is fine-grained enough (2026-10-11, 50 °C): 289 single `PROBE`s on a
   17x17 grid against the fresh 9x9 mesh (Klipper's bicubic interpolation)
   differ by 0.015 RMS between the mesh points, the same as on the mesh

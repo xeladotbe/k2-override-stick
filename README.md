@@ -18,7 +18,7 @@ factory reset. Pull the stick and the printer behaves like stock again.
 - **Bed mesh cache:** measured once per bed temperature and plate, and checked
   before it is used again.
 - **Small prints** skip the soak and can mesh only the area around the print.
-- **Tuned for your bed:** `K2_TUNE` measures how your bed behaves when it heats
+- **Tuned for your bed:** `K2_HEAT_SOAK_CALIBRATE` measures how your bed behaves when it heats
   up, sets the mesh checks from that and can shorten the soak.
 
 > **Status: beta.** Developed and tested on a **K2 Plus** with firmware
@@ -40,7 +40,7 @@ from the download to the first print.
 |---|---|
 | [Quick start](docs/quick-start.md) | installation from a USB stick, slicer setup, first settings |
 | [Configuration](docs/configuration.md) | simple and advanced notation, every setting, per print and per filament |
-| [Tuning and leveling](docs/tuning.md) | `K2_TUNE`, leveling the bed screws |
+| [Tuning and leveling](docs/tuning.md) | `K2_HEAT_SOAK_CALIBRATE`, leveling the bed screws |
 | [Console commands](docs/commands.md) | all commands at a glance |
 | [How it works](docs/how-it-works.md) | print start, heat soak, mesh cache, console messages |
 | [Troubleshooting](docs/troubleshooting.md) | problems, updates, pre-releases, firmware updates, uninstalling, limitations |

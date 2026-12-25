@@ -4,18 +4,18 @@
 
 The defaults are cautious starting values. Beds differ (plate, mounting, a warped
 "taco" bed), so the right soak time and check tolerances do too.
-`K2_TUNE BED_TEMP=<temp>` measures them on your printer. Run it **once for each
+`K2_HEAT_SOAK_CALIBRATE BED_TEMP=<temp>` measures them on your printer. Run it **once for each
 bed temperature you print at**. Below Creality's `default_bed_temp` (50 °C on the
 K2 Plus) it is refused: a print that cool still soaks and meshes at that
 temperature, so the result would never be used.
 
-### Running K2_TUNE
+### Running K2_HEAT_SOAK_CALIBRATE
 
 1. Start with a **cold** printer, plate on, nozzle clean, nothing printing. A warm
    bed (above 35 °C) is refused; `FORCE=1` skips that check, but the suggestions
    get less reliable.
 2. It moves on its own for about an hour, with the nozzle off: keep the door
-   closed and your hands out. `K2_TUNE_STOP` cancels it, but not during the final
+   closed and your hands out. `K2_CALIBRATE_STOP` cancels it, but not during the final
    part (steps 4 and 5, about 20 minutes).
 3. It homes, probes the bed middle 10 times (probe noise), heats the bed and
    probes the middle every minute (corners and edge middles every 5 minutes) until the bed
@@ -42,7 +42,7 @@ with these exceptions:
 
 - **The soak:** `soak_minutes` stays the maximum, so a long suggestion never
   surprises you. It is shown in the `Plan:` line and `K2_STATUS`, e.g.
-  `soak 10.0 min (config, K2_TUNE good 50C suggests 15)` if you set 10; raise
+  `soak 10.0 min (config, K2_HEAT_SOAK_CALIBRATE good 50C suggests 15)` if you set 10; raise
   `soak_minutes` if you want it. With the defaults (PLA 15, PETG 25, ABS and ASA
   35 minutes) the suggestion mostly fits below them, so it shortens the soak.
 - **Checks you turned off:** a `mesh_check_tolerance` or `mesh_stable_tolerance`
@@ -57,11 +57,73 @@ can then copy single values into your configuration.
 
 ### Tuning again
 
-After changing the plate or the bed's mounting, run `K2_TUNE` again from cold. The
+After changing the plate or the bed's mounting, run `K2_HEAT_SOAK_CALIBRATE` again from cold. The
 new result replaces the old one for that temperature only. Results are stored per
 bed temperature, not per plate, and are separate from the mesh cache:
-`K2_CLEAR_MESH_CACHE` doesn't touch them, and `K2_TUNE` doesn't add to or clear
+`K2_CLEAR_MESH_CACHE` doesn't touch them, and `K2_HEAT_SOAK_CALIBRATE` doesn't add to or clear
 the cache.
+
+## Dynamic bed mesh (experimental)
+
+With `dynamic_bed_mesh: 1` a print uses either the heat soak or a fresh mesh that
+moves along with the warming bed. For that the `dynamic_bed_mesh` module has to know how
+your bed moves: `K2_DYNAMIC_BED_MESH_CALIBRATE BED_TEMP=<temp>` measures it.
+[How it works](how-it-works.md#dynamic-bed-mesh) explains the maths.
+
+The module is a small addition to Klipper itself, installed by the bootstrap:
+
+- Put `dynamic_bed_mesh: 1` into the `00_user_config.cfg` **on the stick**, for all
+  prints or for one material. Editing the printer's copy in Fluidd or Mainsail doesn't
+  install the module, and the next bootstrap overwrites it with the stick's file.
+- Then let the bootstrap run: plug the stick in again, or restart the printer with the
+  stick plugged in. If you edit the stick in the printer over the network, run it
+  [by hand](configuration.md#changing-settings-later). During a print it
+  installs nothing.
+
+Until the module is calibrated, prints keep the heat soak. After an update of the module,
+switch the printer off and on once.
+
+1. Run it **once, at the highest bed temperature you print at**. It covers all lower
+   ones too. Without `BED_TEMP=` it uses 70 °C.
+2. Start with a **cold** printer, plate on, nozzle clean, nothing printing. A bed
+   above 35 °C is refused.
+3. It homes, heats the bed and measures one full mesh after another. After each one
+   the module decides whether it has seen enough. That takes about 30 minutes, 45 at
+   most. A bed hotter than 70 °C moves further and needs more meshes: at 100 °C about
+   45 minutes, 60 at most. `K2_CALIBRATE_STOP` cancels it after the mesh being measured.
+4. If your bed hardly moves (less than 0.02 mm), the module has nothing to do. With
+   `dynamic_bed_mesh: 1` prints up to that temperature then start without a heat soak
+   and use the mesh cache as usual.
+5. If the module still can't predict your bed by then, the measurement is not
+   used. A calibration from before stays; without one, prints keep the heat soak.
+
+If the first layer is still uneven somewhere, let the bed soak a few minutes before the
+mesh: `dynamic_bed_mesh_soak_minutes: 10`, for all prints or
+[per material](configuration.md).
+
+The correction that `DYNAMIC_BED_MESH` shows in the console can keep rising for hours. It
+only matters for the lower part of a print: Klipper fades every mesh out with height,
+on the K2 Plus from 5 mm to 50 mm (`fade_start` and `fade_end` under `[bed_mesh]` in
+`printer.cfg`). Above that the mesh no longer changes the print.
+
+By default the module raises no point by more than 0.5 mm. To change that, create a file
+`dynamic_bed_mesh.cfg` next to `printer.cfg` and restart Klipper:
+
+```
+[dynamic_bed_mesh]
+max_correction: 0.4
+```
+
+**Tell us how it went:** [`K2_REPORT`](commands.md#console-commands) also writes
+`dynamic_bed_mesh_report.json` with your calibration and the last full meshes. Download
+it in Fluidd or Mainsail and attach it to your
+[GitHub discussion](https://github.com/xeladotbe/k2-override-stick/discussions). It
+contains no names of printed files, no serial number and no network address, and nothing
+is sent on its own.
+
+Run it again after changing the plate or the bed's mounting. It is independent of
+`K2_HEAT_SOAK_CALIBRATE`, which is still worth running: whenever the module can't
+follow the bed, the print soaks as usual.
 
 ## Leveling the bed screws
 
