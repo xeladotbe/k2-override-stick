@@ -107,7 +107,7 @@ only matters for the lower part of a print: Klipper fades every mesh out with he
 on the K2 Plus from 5 mm to 50 mm (`fade_start` and `fade_end` under `[bed_mesh]` in
 `printer.cfg`). Above that the mesh no longer changes the print.
 
-By default the module raises no point by more than 0.5 mm. To change that, create a file
+By default the module moves no point by more than 0.5 mm. To change that, create a file
 `dynamic_bed_mesh.cfg` next to `printer.cfg` and restart Klipper:
 
 ```

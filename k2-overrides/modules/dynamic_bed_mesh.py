@@ -28,7 +28,7 @@
 #
 # [dynamic_bed_mesh]
 # calibration: dynamic_bed_mesh.json     # next to printer.cfg unless the path is absolute
-# max_correction: 0.5              # mm: no point is raised further, whatever the calibration says (0.05 to 1)
+# max_correction: 0.5              # mm: no point is moved further, whatever the calibration says (0.05 to 1)
 # log: False                       # True: a line per minute in dynamic_bed_mesh_log.csv (at most LOG_MAX bytes)
 import bisect, itertools, json, logging, math, os, threading, time
 import numpy as np
@@ -68,6 +68,7 @@ SURE, HOUR = 0.03, (300., 3600.)               # mm the last mesh may change the
 MARGIN, SCATTER, NEEDED = 0.25, 0.012, 0.02    # control: share of the movement / mm (RMS) it may be off; mm: less movement is no use
 COLD = 37.                                     # C: only a calibration that starts below shows that a bed hardly moves
 LIMIT = 45.                                    # minutes from the start of a calibration, no mesh that would end later (but at least FEW, with 13x13 points one takes 8 minutes)
+HOTTEST, FARTHEST = 150., 2.                   # C, mm: a calibration file beyond this bed temperature or movement is broken
 HOT, HOTTER = 70., 3                           # C: per 10 C above it one mesh and 5 min more, at most HOTTER times (ADR-050)
 # --- run time check
 CHECK_MM, CHECK_POINTS = 0.01, 9               # run time check: predicted change of shape (RMS, mm) and points it needs
@@ -141,30 +142,19 @@ class DynamicBedMesh:
 
     def _load(self, path):
         """The calibration file as arrays, checked. Raises an error with the reason if it can't be used."""
+        self.still = None
         with open(path) as f:
             cal = json.load(f)
+        if not isinstance(cal, dict):
+            raise ValueError('not a calibration file')
         if cal.get('version') != VERSION:
             raise ValueError('calibration version %s, expected %d' % (cal.get('version'), VERSION))
-        self.still = float(cal['still']) if 'still' in cal else None
+        self.still = still_to(cal)
         if self.still is not None:
             raise ValueError('this bed hardly moves up to %.0f C, nothing to follow' % self.still)
-        xs, ys = np.array(cal['x'], float), np.array(cal['y'], float)
-        n, parts = len(xs) * len(ys), cal['parts']
-        one = np.array([p['one'] for p in parts], float)
-        two = np.array([p['two'] for p in parts], float)
-        up, down = np.array(cal['up'], float), np.array(cal['down'], float)   # up: not limited yet in the file
-        covered = [{'target': float(c['target']), 'low': float(c['low']), 'high': float(c['high'])} for c in cal['covered']]
-        if not parts or one.shape != (len(parts), n) or two.shape != one.shape or up.shape != (n,) or down.shape != (n,):
-            raise ValueError('calibration arrays do not match the %d x %d grid' % (len(xs), len(ys)))
-        if not covered or not all(np.isfinite(a).all() for a in (one, two, up, down)):
-            raise ValueError('calibration without a covered range or with invalid numbers')
-        rest = np.array(cal['rest'], float) if 'rest' in cal else None   # files from before ADR-054 have none
-        if rest is not None and (rest.shape != (n,) or not np.isfinite(rest).all()):
-            raise ValueError('calibration with an invalid shape of the cold bed')
-        fast = np.array([p['fast'] for p in parts], float) * 60.
-        slow = np.array([p['slow'] for p in parts], float) * 60.
-        return {'x': xs, 'y': ys, 'one': one, 'two': two, 'up': np.minimum(up, self.limit), 'down': down, 'covered': covered,
-                'rest': rest, 'cold': float(cal.get('cold', 0.)), 'fast': fast, 'slow': slow, 'soaked': soaked(fast, slow, float(cal.get('minutes', MINUTES)) * 60.)}
+        cal = checked(cal)
+        cal['up'], cal['down'] = np.minimum(cal['up'], self.limit), np.minimum(cal['down'], self.limit)   # not limited yet in the file
+        return cal
 
     # ----------------------------------------------------------------- hooks
     # The module wraps a few functions of Klipper, so it also sees what Creality's own code does. The wrapped function always
@@ -185,6 +175,13 @@ class DynamicBedMesh:
         self.chamber = self.printer.lookup_object(self.chamber_name, None)
         self.bed_mesh = self.printer.lookup_object('bed_mesh')
         bm, pmgr = self.bed_mesh, self.bed_mesh.pmgr
+        probe = self.printer.lookup_object('probe', None)
+        move = self.printer.lookup_object('gcode_move', None)
+        for owner, name, use in ((bm, 'set_mesh', 'new meshes'), (pmgr, 'load_profile', 'loaded profiles'), (probe, '_probe', 'probe times'),
+                                 (move, 'cmd_CX_RESTORE_GCODE_STATE', 'a print continued after a power cut')):
+            found = callable(getattr(owner, name, None))
+            (logging.info if found else logging.warning)('dynamic_bed_mesh: hook %s (%s): %s', name, use, 'ok' if found else
+                                                         'NOT FOUND, firmware changed?')
         set_mesh, load_profile = bm.set_mesh, pmgr.load_profile
 
         def wrapped_set_mesh(mesh):
@@ -198,7 +195,6 @@ class DynamicBedMesh:
             finally:
                 self.loading = False
         bm.set_mesh, pmgr.load_profile = wrapped_set_mesh, wrapped_load_profile
-        probe = self.printer.lookup_object('probe', None)
         measure = getattr(probe, '_probe', None)
         self.hooked = callable(measure)
         if self.hooked:                                # every probe, whoever asks for it (also Creality's own mesh)
@@ -207,9 +203,6 @@ class DynamicBedMesh:
                 self._probed(pos)
                 return pos
             probe._probe = wrapped_probe
-        else:
-            logging.warning('dynamic_bed_mesh: no probe to hook, nothing is followed')
-        move = self.printer.lookup_object('gcode_move', None)
         resume = getattr(move, 'cmd_CX_RESTORE_GCODE_STATE', None)
         if callable(resume):                           # Creality goes on with a print after a power cut
             def wrapped_resume(*args, **kwargs):
@@ -1067,7 +1060,10 @@ class DynamicBedMesh:
         """In the thread: the verdict on the meshes and, if they are enough, the calibration."""
         try:
             verdict = judge(rec, models, stop)
-            self.fit_result = (rec, verdict, build(rec, model=models[len(rec['meshes'])]) if verdict['passed'] else None)
+            cal = build(rec, model=models[len(rec['meshes'])]) if verdict['passed'] else None
+            if cal is not None:
+                checked(cal)                           # before it replaces the file of one that works
+            self.fit_result = (rec, verdict, cal)
         except Exception as e:
             logging.exception('dynamic_bed_mesh: calibration')
             self.fit_result = (rec, {'done': True, 'passed': False, 'reason': 'error: %s' % (e,)}, None)
@@ -1391,6 +1387,52 @@ def arrays(rec):
 def worst(r):
     """(largest, RMS) of the differences r."""
     return float(np.abs(r).max()), float(np.sqrt((r * r).mean()))
+
+
+def still_to(cal):
+    """The bed target up to which this bed hardly moves (C), None for a file with a real calibration."""
+    if 'still' not in cal:
+        return None
+    try:
+        still = float(cal['still'])
+    except (TypeError, ValueError):
+        still = 0.
+    if not 0. < still <= HOTTEST:
+        raise ValueError('broken calibration file: still')
+    return still
+
+
+def checked(cal):
+    """A calibration file as arrays. Raises ValueError with the reason if it holds anything build() would not write."""
+    def need(ok, what):
+        if not ok:
+            raise ValueError('broken calibration file: ' + what)
+    try:
+        parts = cal['parts']
+        xs, ys, up, down = [np.array(cal[k], float) for k in ('x', 'y', 'up', 'down')]
+        fast, slow = [np.array([p[k] for p in parts], float) for k in ('fast', 'slow')]
+        one, two = [np.array([p[k] for p in parts], float) for k in ('one', 'two')]
+        covered = [{k: float(c[k]) for k in ('target', 'low', 'high')} for c in cal['covered']]
+        rest = np.array(cal['rest'], float) if 'rest' in cal else None   # files from before ADR-054 have none
+        cold, minutes = float(cal.get('cold', 0.)), float(cal.get('minutes', MINUTES))
+    except KeyError as e:
+        raise ValueError('broken calibration file: %s is missing' % (e,))
+    except (TypeError, ValueError, AttributeError) as e:
+        raise ValueError('broken calibration file: %s' % (e,))
+    for name, axis in (('x', xs), ('y', ys)):
+        need(axis.ndim == 1 and len(axis) > 1 and np.isfinite(axis).all() and (np.diff(axis) > 0.).all(), '%s does not rise from point to point' % name)
+    n = len(xs) * len(ys)
+    need(len(parts) and one.shape == two.shape == (len(parts), n) and up.shape == down.shape == (n,), 'arrays do not match the %d x %d grid' % (len(xs), len(ys)))
+    need(np.isfinite(one).all() and np.isfinite(two).all(), 'shares with invalid numbers')
+    need(rest is None or rest.shape == (n,) and np.isfinite(rest).all(), 'shape of the cold bed')
+    need(all(FAST[0] <= f <= FAST[-1] for f in fast) and all(SLOW[0] <= s <= SLOW[-1] for s in slow), 'time constants')
+    need(covered and all(0. < c['target'] <= HOTTEST and -HOTTEST <= c['low'] <= c['high'] <= HOTTEST for c in covered), 'covered range')
+    need(abs(cold) <= HOTTEST and 0. < minutes <= SOAKS[-1], 'cold or minutes')
+    need(all(0. < v <= FARTHEST * SPARE + 0.01 for v in up) and all(0. < v <= CAP for v in down), 'limits up or down')
+    need(np.abs((one + two).sum(0)).max() * max(c['high'] - c['low'] for c in covered) <= FARTHEST, 'a point would move more than %.0f mm' % FARTHEST)
+    fast, slow = fast * 60., slow * 60.
+    return {'x': xs, 'y': ys, 'one': one, 'two': two, 'up': up, 'down': down, 'covered': covered, 'rest': rest, 'cold': cold,
+            'fast': fast, 'slow': slow, 'soaked': soaked(fast, slow, minutes * 60.)}
 
 
 def soaked(fast, slow, seconds):

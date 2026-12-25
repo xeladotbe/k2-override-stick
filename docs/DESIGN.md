@@ -687,7 +687,13 @@ limit was fixed at 0.25 mm; on the user's 70 °C calibration 63 of 81 points ran
 unnoticed. 0.5 mm just covers the first hour of that bed scaled to 100 °C. If
 points reach it, the result of the calibration says so. Too much correction
 upwards only lifts the nozzle; downwards the limit stays the measured fall plus
-0.02 mm.
+0.02 mm, and `max_correction` holds there too.
+
+`checked()` refuses a calibration file with anything `build()` would not write (axes,
+time constants, covered range, limits, a point that would move more than 2 mm). The
+file stays as it is and the status names the reason. A new calibration goes through the
+same check before it replaces a working file. At the start `klippy.log` has one line
+per hook, `ok` or `NOT FOUND, firmware changed?`.
 
 One calibration covers every bed target up to the measured one plus
 `target_tolerance` (ADR-037): the model is linear in °C, so a 70 °C run also
