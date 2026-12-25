@@ -27,7 +27,8 @@
 # variable_soak_minutes: 5
 #
 # 2. Per material. Material names in UPPER CASE, as the slicer's filament
-#    type; 'default' covers every other material:
+#    type; 'default' covers every other material. What 'PLA-CF' doesn't list
+#    comes from 'PLA' first (the part before the hyphen):
 #
 # variable_soak_minutes: {
 #     'default': 5,
@@ -110,6 +111,17 @@
 #     'default': 0,
 #     'PLA': 20,
 #     'PETG': 10,
+#     }
+#
+# === small_print_max_size ===
+#   A "small" print must also fit into a square with this side in mm, all
+#   objects and the prime tower together. So parts spread over the bed still
+#   get their soak.
+#   0 = no limit, only small_print_coverage_pct counts.
+#
+# variable_small_print_max_size: {
+#     'default': 150,
+#     'PETG': 100,
 #     }
 #
 # === small_print_adaptive_mesh ===

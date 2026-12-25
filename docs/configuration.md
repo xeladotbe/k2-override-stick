@@ -51,6 +51,11 @@ z_offset: 0.03
 - **The more specific heading wins:** material with profile on plate, then
   material with profile, then material on plate, then material, then `default`
   on plate, then `default`. A filament profile beats the plate.
+- **Variants use their base material:** what a filament type like PLA-CF,
+  PLA-Silk or PETG-CF doesn't set itself comes from the part before the hyphen
+  (PLA, PETG), and only then from `default`. Give it its own heading, e.g.
+  `[k2_settings PLA-CF]`, to change that. The console shows such values as
+  `(from PLA)`.
 - **What you don't set** keeps the value from `00_defaults.cfg`. A setting under
   `[k2_settings default]` replaces the shipped one for every material: with
   `soak_minutes: 8` there, ABS gets 8 too, unless you give ABS its own heading.
@@ -71,7 +76,8 @@ printer's `custom/00_user_config.cfg` holds a translation into the
 ## Settings
 
 The defaults below are those of the latest release. The ones that apply to your
-printer are in `00_defaults.cfg` on your stick.
+printer are in `00_defaults.cfg` on your stick. A material's default also covers
+its variants, e.g. ABS-GF.
 
 | Setting | Default | Meaning |
 |---|---|---|
@@ -80,6 +86,7 @@ printer are in `00_defaults.cfg` on your stick.
 | `soak_minutes` | `15` (PETG `25`, ABS and ASA `35`) | [Heat soak](how-it-works.md#heat-soak) once the bed is at temperature, `0` = none. Always the maximum: a [`K2_TUNE`](tuning.md#tuning-the-settings-for-your-printer) result shortens it where your bed settles sooner. |
 | `soak_stable_mm_per_min` | `0` | [Dynamic soak](how-it-works.md#dynamic-soak): start once the bed rises no faster than this, `0` = off. Needs `soak_minutes` above 7. |
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
+| `small_print_max_size` | `150` | A small print must also be at most this many mm wide and deep, all objects and the prime tower together, `0` = no limit. |
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
 | `bed_follow` | `0` | `1` = no heat soak where the experimental `bed_follow` module (installed separately) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a `K2_TUNE` at this bed temperature or higher; otherwise soak and cache as usual. |
 | `mesh_check_tolerance` | `0.025` | How many mm a [cached mesh](how-it-works.md#bed-mesh-cache) may be off before it is measured again, `0` = no check. |
@@ -140,7 +147,8 @@ a [filament profile](#per-filament-settings) and a plate (upper case, spaces and
 | `K2_Z_OFFSET_PETG_ESUN_PETG_HIGH_TEMP_PLATE=0.02` | this print, if PETG with the profile eSUN PETG on the High Temp Plate |
 
 The most specific one wins (the profile beats the plate), and all of them win over
-`00_user_config.cfg`.
+`00_user_config.cfg`. The material has to match exactly: `K2_Z_OFFSET_PETG` doesn't
+apply to PETG-CF, `K2_Z_OFFSET_PETG_CF` does.
 Values are plain numbers; wrong names or values are reported in the console and
 ignored.
 
@@ -272,6 +280,8 @@ Rules:
   `variable_soak_minutes: {'PETG': 8}` every other material gets no soak, since
   the `'default': 15` is gone too. Copy it from `00_defaults.cfg` and change what
   you need.
+- What a material like `'PLA-CF'` doesn't list comes from `'PLA'` (the part before
+  the hyphen), then from `'default'`.
 - A plate that isn't listed uses the material's `'default'`, otherwise the outer
   `'default'`. If the outer `'default'` is itself per plate, give it its own
   `'default'`, or unlisted plates get `0`. A filament profile's unlisted plate
