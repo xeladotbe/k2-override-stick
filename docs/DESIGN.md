@@ -661,6 +661,11 @@ too: the three recordings scaled to 100 °C (noise unchanged, not a real measure
 stopped after 7 meshes with the worst point off by 0.021-0.068 mm against the fit of all
 12, after 9 by 0.013-0.029.
 
+The time limit never cuts below that fewest number of meshes: with 13x13 points a mesh takes
+almost 8 minutes, only 5 fit into 45, and every calibration would have failed (found on
+2026-12-25 with a community recording of a stock plate, which passes with 6). An explicit
+`LIMIT=` still holds.
+
 The control replaces the comparison with a soak of `soak_minutes` (ADR-036), which
 needed more meshes and failed a good calibration when a long soak was configured. A
 refused run no longer removes the calibration from before.

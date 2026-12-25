@@ -90,7 +90,8 @@ switch the printer off and on once.
 3. It homes, heats the bed and measures one full mesh after another. After each one
    the module decides whether it has seen enough. That takes about 30 minutes, 45 at
    most. A bed hotter than 70 °C moves further and needs more meshes: at 100 °C about
-   45 minutes, 60 at most. `K2_CALIBRATE_STOP` cancels it after the mesh being measured.
+   45 minutes, 60 at most. With more mesh points than 9x9 it takes longer, with 13x13
+   about 50 minutes at 70 °C. `K2_CALIBRATE_STOP` cancels it after the mesh being measured.
 4. If your bed hardly moves (less than 0.02 mm), the module has nothing to do. With
    `dynamic_bed_mesh: 1` prints up to that temperature then start without a heat soak
    and use the mesh cache as usual.

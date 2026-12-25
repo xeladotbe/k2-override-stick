@@ -67,7 +67,7 @@ CONTROL, PRINT_MESH, FEW = 2, 1, 6             # meshes: the control at the end,
 SURE, HOUR = 0.03, (300., 3600.)               # mm the last mesh may change the predicted movement in this time after a cold start (s)
 MARGIN, SCATTER, NEEDED = 0.25, 0.012, 0.02    # control: share of the movement / mm (RMS) it may be off; mm: less movement is no use
 COLD = 37.                                     # C: only a calibration that starts below shows that a bed hardly moves
-LIMIT = 45.                                    # minutes from the start of a calibration, no mesh that would end later
+LIMIT = 45.                                    # minutes from the start of a calibration, no mesh that would end later (but at least FEW, with 13x13 points one takes 8 minutes)
 HOT, HOTTER = 70., 3                           # C: per 10 C above it one mesh and 5 min more, at most HOTTER times (ADR-050)
 # --- run time check
 CHECK_MM, CHECK_POINTS = 0.01, 9               # run time check: predicted change of shape (RMS, mm) and points it needs
@@ -99,6 +99,7 @@ class DynamicBedMesh:
         self.path, self.state_path, self.log_path = path, stem + '_state.json', stem + '_log.csv'
         self.record_path, self.meshes_path = stem + '_record.json', stem + '_meshes.json'
         self.report_path = stem + '_report.json'
+        self.fewest = 0                               # meshes a calibration gets in any case
         self.rec, self.fitting, self.fit_result = None, None, None
         self.models, self.deadline = {}, 0.           # the running calibration: fits by number of meshes; when it has to end
         self.prev, self.strikes = None, 0             # the last followed mesh, for the run time check (ADR-036)
@@ -1028,7 +1029,8 @@ class DynamicBedMesh:
         rec = self.rec
         snap = dict(rec, temps=rec['temps'][:], meshes=rec['meshes'][:])
         last = rec['meshes'][-1] if rec['meshes'] else None
-        stop = stop or last is None or now + 1.1 * (last['end'] - last['start']) > self.deadline
+        late = last is None or now + 1.1 * (last['end'] - last['start']) > self.deadline
+        stop = stop or late and len(rec['meshes']) >= self.fewest
         self.state['calibrating'] = 'wait'
         self.fitting = threading.Thread(target=self._fit, args=(snap, self.models, stop), daemon=True)
         self.fitting.start()
@@ -1215,13 +1217,14 @@ class DynamicBedMesh:
                 raise gcmd.error('dynamic_bed_mesh: a recording or its calculation is still running')
             target = gcmd.get_float('TARGET', minval=30., maxval=130.)
             few, limit = effort(target)
+            self.fewest = few if gcmd.get('LIMIT', None) is None else 0   # slow meshes: the fewest that can be enough still fit
             limit = gcmd.get_float('LIMIT', limit, minval=10.)
             self.models, self.deadline = {}, self.reactor.monotonic() + 60. * limit
             self.state.update(calibrating='mesh', recorded=0, result='')
             self.rec = {'script': 'dynamic_bed_mesh', 'time': time.strftime('%Y-%m-%d %H:%M'), 'note': gcmd.get('NOTE', ''),
                         'bed': target, 'x': None, 'y': None, 'start': None, 'temps': [], 'meshes': [], 'log': []}
             self._record_temp(self.reactor.monotonic())
-            gcmd.respond_info('dynamic_bed_mesh: recording for a bed at %.0f C, at least %d full meshes, %.0f min at most' % (target, few, limit))
+            gcmd.respond_info('dynamic_bed_mesh: recording for a bed at %.0f C, at least %d full meshes, %.0f min at most unless these take longer' % (target, few, limit))
         elif record == 'STOP':
             if self.rec is None:
                 raise gcmd.error('dynamic_bed_mesh: no recording is running')
