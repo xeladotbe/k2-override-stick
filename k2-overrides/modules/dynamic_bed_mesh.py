@@ -1389,13 +1389,20 @@ def worst(r):
     return float(np.abs(r).max()), float(np.sqrt((r * r).mean()))
 
 
+def number(value):
+    """A number from a JSON file; float() alone would also take true and "50"."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError('%r is not a number' % (value,))
+    return float(value)
+
+
 def still_to(cal):
     """The bed target up to which this bed hardly moves (C), None for a file with a real calibration."""
     if 'still' not in cal:
         return None
     try:
-        still = float(cal['still'])
-    except (TypeError, ValueError):
+        still = number(cal['still'])
+    except ValueError:
         still = 0.
     if not 0. < still <= HOTTEST:
         raise ValueError('broken calibration file: still')
@@ -1410,11 +1417,11 @@ def checked(cal):
     try:
         parts = cal['parts']
         xs, ys, up, down = [np.array(cal[k], float) for k in ('x', 'y', 'up', 'down')]
-        fast, slow = [np.array([p[k] for p in parts], float) for k in ('fast', 'slow')]
+        fast, slow = [np.array([number(p[k]) for p in parts]) for k in ('fast', 'slow')]
         one, two = [np.array([p[k] for p in parts], float) for k in ('one', 'two')]
-        covered = [{k: float(c[k]) for k in ('target', 'low', 'high')} for c in cal['covered']]
+        covered = [{k: number(c[k]) for k in ('target', 'low', 'high')} for c in cal['covered']]
         rest = np.array(cal['rest'], float) if 'rest' in cal else None   # files from before ADR-054 have none
-        cold, minutes = float(cal.get('cold', 0.)), float(cal.get('minutes', MINUTES))
+        cold, minutes = number(cal.get('cold', 0.)), number(cal.get('minutes', MINUTES))
     except KeyError as e:
         raise ValueError('broken calibration file: %s is missing' % (e,))
     except (TypeError, ValueError, AttributeError) as e:
