@@ -97,7 +97,7 @@ if [ -f "$K2_UNINSTALL_COPY/.variables.cfg.bak" ]; then
 fi
 
 # 5. Load the stock configuration.
-http_post "/printer/firmware_restart" "{}"
+restart_klipper
 sleep 3
 if wait_klippy_ready; then
     if [ -n "$KLIPPY_ERROR_SEEN" ]; then

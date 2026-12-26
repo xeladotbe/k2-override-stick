@@ -230,7 +230,7 @@ if [ -n "$MISSING" ]; then
         grep -vE "$INC_RE" "$PRINTER_CFG" > "$PRINTER_CFG.tmp5"
         mv "$PRINTER_CFG.tmp5" "$PRINTER_CFG"
         logger -t k2-overrides "Removed the include of our config, restarting Klipper"
-        http_post "/printer/firmware_restart" "{}"
+        restart_klipper
     fi
 
     exit 1
@@ -543,14 +543,14 @@ fi
 
 if [ "$CHANGED" = "1" ]; then
     logger -t k2-overrides "Config changed, triggering firmware restart"
-    http_post "/printer/firmware_restart" "{}"
+    restart_klipper
     sleep 3
     READY=0
     wait_klippy_ready || READY=1
     # The module was installed just now: take its section out again, that alone decides whether it was the reason.
     if [ "$READY" = "1" ] && [ "$MODULE_NEW" = "1" ]; then
         rm -f "$MODULE_DST.cfg"
-        http_post "/printer/firmware_restart" "{}"
+        restart_klipper
         sleep 3
         if wait_klippy_ready; then
             READY=0

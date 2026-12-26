@@ -166,9 +166,11 @@ or `teardown.sh` (no stick).
    file name order.
 10. Caches `teardown.sh` + `common.sh` on the printer (the stick is gone when
    they are needed).
-11. `FIRMWARE_RESTART` via Moonraker if anything changed, waits for `ready`
-   (logs Klipper's `state_message` if it doesn't come back), then
-   `SET_OVERRIDE_ACTIVE VALUE=1`.
+11. `FIRMWARE_RESTART` via Moonraker if anything changed, but not before
+   `motor_control` reports `motor_ready` (at most 1 min): after each start
+   Klipper writes the parameters of the motor boards for some seconds, and a
+   restart shouldn't cut that off. Then waits for `ready` (logs Klipper's
+   `state_message` if it doesn't come back), then `SET_OVERRIDE_ACTIVE VALUE=1`.
 
 `uninstall.sh` reverses this (same `/tmp` copy and lock, refuses during a
 print): triggers first, so a plugged-in stick can't set things up again, then

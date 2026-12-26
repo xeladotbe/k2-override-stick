@@ -81,6 +81,20 @@ wait_klippy_ready() {
     return 1
 }
 
+# Restarts Klipper, but not while it still sets up the motor boards (about 25 s after each start): waits up to 1 min for
+# motor_ready. No answer, or a firmware without that field: restarts right away.
+restart_klipper() {
+    tries=0
+    while [ $tries -lt 30 ] && http_get "/printer/objects/query?motor_control=motor_ready" | grep -q '"motor_ready": *false'; do
+        sleep 2
+        tries=$((tries + 1))
+    done
+    if [ $tries -ge 30 ]; then
+        logger -t k2-overrides "WARNING: the motors were not ready after 1 min, restarting Klipper anyway"
+    fi
+    http_post "/printer/firmware_restart" "{}"
+}
+
 # Copies the file names on stdin (one per line) from $1 (source dir) into $2
 # (dest dir), but only those that differ by content from what's already there,
 # logging each copy with the $3 prefix. The caller passes the names rather than
