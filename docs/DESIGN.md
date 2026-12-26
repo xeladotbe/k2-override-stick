@@ -764,6 +764,12 @@ outright. Second exception: `mesh_check_tolerance` and
 `mesh_stable_tolerance` set to 0 in the config stay 0, since 0 means "don't
 check" and their default is not 0, so a 0 can only be deliberate; the source
 then reads `config (0, off), K2_TUNE … suggests <n>`.
+Third exception: a result with `reached: False` (stopped at `MAX_MINUTES`)
+supplies no `soak_minutes` and no `soak_stable_mm_per_min`. Both are computed
+against the last measured value, which is not the settled one there; a run with
+`MAX_MINUTES=10` cut the ABS soak from 35 to 10 minutes. The source reads
+`config, K2_TUNE <tier> <temp>C did not settle`. A warm start with `FORCE=1`
+is not covered: it saves `reached: True`.
 Before, `tune_profile` switched a check the user had turned off back on (2026-11-13). `soak_stable_mm_per_min` is not in that group: its default
 *is* 0, so a config 0 can't be told from an unset value. Results saved before
 the tiers existed
