@@ -45,6 +45,10 @@ with these exceptions:
   `soak 10.0 min (config, K2_HEAT_SOAK_CALIBRATE good 50C suggests 15)` if you set 10; raise
   `soak_minutes` if you want it. With the defaults (PLA 15, PETG 25, ABS and ASA
   35 minutes) the suggestion mostly fits below them, so it shortens the soak.
+- **A run that didn't settle:** if it stopped at `MAX_MINUTES` before the bed was
+  still, prints ignore both soak values (`soak_minutes` and
+  `soak_stable_mm_per_min`) and use your configuration. The mesh check values
+  still apply.
 - **Checks you turned off:** a `mesh_check_tolerance` or `mesh_stable_tolerance`
   of `0` stays off.
 - **Per print:** `K2_*` parameters on the `START_PRINT` line still win, and
