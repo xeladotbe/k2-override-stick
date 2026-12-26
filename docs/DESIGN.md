@@ -697,7 +697,8 @@ per hook, `ok` or `NOT FOUND, firmware changed?`.
 
 One calibration covers every bed target up to the measured one plus
 `target_tolerance` (ADR-037): the model is linear in °C, so a 70 °C run also
-predicts 50 °C, from cold and cooling down from 70 °C. Above it the module holds.
+predicts 50 °C. Checked for two cold starts and one warm start after a 50 °C run;
+cooling down from a hotter bed was never measured. Above it the module holds.
 On the user's bed (2026-12-21, not evidence for other beds) the 70 °C calibration
 left 0.021-0.031 mm on three 50 °C runs where a 15 min soak left 0.035-0.087;
 scaling the shares down by 10 % was not reliably better, so they stay as measured.
@@ -747,6 +748,15 @@ by more than 0.03 mm in 30 min. Recorded runs over 25 min: cold starts
 unchanged, warm start 13 instead of 19 and 8 instead of 12 um RMS. One bed only.
 The second trial print would have got 0.008 mm more in the middle after 25 min.
 
+Checked on the printer on 2026-12-25 (50 °C, bed on for about 4 h, fresh mesh at 20:24):
+at 20:45 the module had added 0.0066 mm of dome (middle against the edge), the control
+mesh at 21:01 showed 0.006. The middle had risen by 0.01 to 0.024 mm (probed without
+homing again, imprecise), the correction there was 0.018. So following from a fresh
+mesh was right within the accuracy of the probe, although the shape said "warm for
+56 min". Probably that was no mistake: the door had been opened several times before.
+One check with little movement. The 47 % above is the other case, a prediction over
+hours from a cold bed.
+
 **Installing the module** (ADR-056). `bootstrap.sh` copies `modules/dynamic_bed_mesh.py`
 and `.cfg` into Klipper's `extras` folder, only while `dynamic_bed_mesh: 1` stands
 somewhere in the user's settings; nobody else gets extra Python code in Klipper. Klipper
@@ -766,6 +776,20 @@ for a power cycle. Switched off again, only the section goes.
 meshes, collected meshes, status. Every value is picked by name and the state file is
 left out, since it holds the name of the printed file. Nothing is sent: users attach
 the file themselves. Not during a print, and in a thread.
+
+Tried and dropped: the chamber sensor as input (2026-12-26, recordings of the user's
+bed only). Alone or as the slow part it was as good as the model on the warm start of
+2026-12-20 (0.010 mm RMS each, 70 °C calibration), but worse on three meshes after hours
+of heating (shape only: 0.018-0.030 alone, 0.010-0.021 as the slow part, the model
+0.007-0.014). The chamber keeps warming as well, so it doesn't show when the bed
+settles, and at about 0.03 mm per °C in the middle an open lid would move the mesh.
+
+Similar projects: [VGB](https://github.com/Deutherius/VGB) also gives every point its
+own share per °C, [FDC](https://github.com/JiMcNulty/FDC) a curve per point. Both
+follow a temperature sensor on the frame and load ready-made meshes, one per 0.1 °C. Those
+are only valid for the plate they were measured with. The module moves a fresh mesh
+instead, so it needs no stored heights. VGB's author found that on that printer mostly
+the gantry bends and that cooling down is predicted worse than heating up.
 
 Collected meshes (ADR-055): a calibration of 30 to 50 minutes shows the first hour
 well, but not where the bed ends up: cut to 27-51 min, the user's recording gave a

@@ -169,6 +169,10 @@ The sensor says 50 °C long before the whole bed is warm. The rest warms up over
 and the bed keeps changing its shape meanwhile. The `dynamic_bed_mesh` module estimates
 how warm the bed is inside and moves each point of a freshly measured mesh accordingly.
 
+A mesh only shows the distance between nozzle and bed. Part of the movement may come
+from the printer's frame warming up, not from the bed. The correction is the same
+either way.
+
 **1. How warm is the bed inside?** Two temperatures are followed, every 5 seconds. `T`
 is the bed sensor, `x1` follows it within minutes, `x2` follows `x1` and takes much
 longer:
@@ -208,6 +212,9 @@ that is calculated, not measured. If the bed was already warm at the mesh, the m
 also compares the shape it measured with the one it expected and corrects its estimate
 of `x2`. When it can't tell how warm the bed is inside, it does nothing and the print
 soaks as usual.
+
+The calibration only measures while the bed warms up. Going from a hot bed to a much
+cooler one, for example PLA right after ABS, hasn't been tested yet.
 
 ## What you see during a print
 
