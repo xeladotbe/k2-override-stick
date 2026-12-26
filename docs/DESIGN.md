@@ -891,7 +891,12 @@ An error inside step 3 or 4 used to leave `state` at `final` for good: `K2_HEAT_
 refused, `K2_CALIBRATE_STOP` said "not running", and only a Klipper restart helped,
 with the bed still hot. `K2_CALIBRATE_STOP` is therefore accepted in `final` too and
 then runs the usual abort. It can only get the gcode mutex once that blocking
-part is over, so in `final` it always means the part died (2026-11-13).
+part is over, so in `final` it always means the part died (2026-11-13). Since
+2026-12-26 the run ends itself as well: `_K2_TUNE_TICK` arms its timer before every
+probe round, and a next tick that finds `probing` still 1 or `state` at `final` reports
+the error and switches the bed off. Before that, a failed probe left the bed heating
+until someone ran `K2_CALIBRATE_STOP`. Both calibrations set `state` only after homing
+and the first probes, so an error there blocks nothing.
 
 Suggestions come in two tiers, rounded up to 0.005. The soak ends when each
 corner against the middle stays within *band* of its final value and the whole bed rises at most
@@ -945,7 +950,7 @@ of all corners; minutes = |d| / pitch * 60 (`screw_pitch` resolved per screw
 before probing: a number, a list in the order back left, back right, front
 left, front right as seen from the front, or a dict by screw name, so a plate
 with M3 knobs around one M4 fixed point gets right minutes; a screw without a
-pitch stops the run before it moves), direction from
+pitch, or with one not above 0 and at most 10, stops the run before it moves), direction from
 `screw_loosen_raises`, printed as CW/CCW seen from below (right-hand thread:
 tightening a knob under the bed is clockwise from there; the user once turned
 mirror-inverted thinking from above) plus the word. The first version took the
