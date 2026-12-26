@@ -71,7 +71,7 @@ The update to V1.1.8.0 deleted `custom/.variables.cfg`, which holds the
 `K2_HEAT_SOAK_CALIBRATE` results and the mesh cache records. The bootstrap therefore keeps a
 copy of it, on the printer and as `.variables.cfg.bak` in the stick's
 `k2-overrides` folder, refreshed at every restart and plug-in. If the file has
-lost our data, the bootstrap puts the copy back and says so in the console. A
+lost that data, the bootstrap puts the copy back and says so in the console. A
 `K2_HEAT_SOAK_CALIBRATE` run after the last restart or plug-in isn't in the copy yet. A manual
 installation has no copy: save `custom/.variables.cfg` before a firmware update
 (in Fluidd, enable hidden files to see it).

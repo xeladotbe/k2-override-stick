@@ -41,6 +41,7 @@ from the download to the first print.
 | [Quick start](docs/quick-start.md) | installation from a USB stick, slicer setup, first settings |
 | [Configuration](docs/configuration.md) | simple and advanced notation, every setting, per print and per filament |
 | [Tuning and leveling](docs/tuning.md) | `K2_HEAT_SOAK_CALIBRATE`, leveling the bed screws |
+| [Dynamic bed mesh](docs/dynamic-bed-mesh.md) | experimental: print without the heat soak, a Klipper module moves the mesh along with the warming bed |
 | [Console commands](docs/commands.md) | all commands at a glance |
 | [How it works](docs/how-it-works.md) | print start, heat soak, mesh cache, console messages |
 | [Troubleshooting](docs/troubleshooting.md) | problems, updates, pre-releases, firmware updates, uninstalling, limitations |

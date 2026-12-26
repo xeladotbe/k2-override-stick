@@ -89,24 +89,5 @@ bootstrap takes over and overwrites the files in `custom/` with the stick's.
 
 ## Dynamic bed mesh by hand
 
-The experimental [dynamic bed mesh](tuning.md#dynamic-bed-mesh-experimental) needs a
-Klipper module. Fluidd and Mainsail can't upload it, because it belongs outside the
-configuration folder, so this part needs SSH access.
-
-With SSH and a USB stick in the printer, the stick installation is easier: copy the whole
-`k2-overrides` folder onto the stick
-[with `scp`](troubleshooting.md#updating-and-firmware-updates) and run the bootstrap. It
-installs the module too, and puts it back after a firmware update.
-
-Without a stick, copy the module yourself. With nothing printing, run this from the
-unpacked `k2-overrides` folder:
-
-```sh
-scp -O modules/dynamic_bed_mesh.py modules/dynamic_bed_mesh.cfg root@<printer-ip>:/usr/share/klipper/klippy/extras/
-```
-
-Copy both files: the `.cfg` switches the module on, without it Klipper ignores the `.py`.
-Then switch the printer off and on. `k2_overrides.cfg` finds the module by itself,
-nothing has to be added to `printer.cfg`. Set `dynamic_bed_mesh` to `1` in your
-`00_user_config.cfg` and calibrate as described there. If a firmware update removes the
-module, Klipper starts without it and prints soak as usual; copy the two files again.
+The experimental dynamic bed mesh needs a Klipper module, which can only be copied over
+SSH: see [Dynamic bed mesh without a stick](dynamic-bed-mesh.md#without-a-stick).

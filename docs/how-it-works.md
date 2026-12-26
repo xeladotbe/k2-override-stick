@@ -161,60 +161,9 @@ print, at most `mesh_stable_tolerance`, and never below `min_z_offset`.
 
 ## Dynamic bed mesh
 
-Experimental, off by default; how to set it up is in
-[Tuning](tuning.md#dynamic-bed-mesh-experimental). This is the maths behind it, you
-don't need it to use it.
-
-The sensor says 50 °C long before the whole bed is warm. The rest warms up over hours,
-and the bed keeps changing its shape meanwhile. The `dynamic_bed_mesh` module estimates
-how warm the bed is inside and moves each point of a freshly measured mesh accordingly.
-
-A mesh only shows the distance between nozzle and bed. Part of the movement may come
-from the printer's frame warming up, not from the bed. The correction is the same
-either way.
-
-**1. How warm is the bed inside?** Two temperatures are followed, every 5 seconds. `T`
-is the bed sensor, `x1` follows it within minutes, `x2` follows `x1` and takes much
-longer:
-
-```
-x1 += (T  - x1) * (1 - exp(-dt / fast))
-x2 += (x1 - x2) * (1 - exp(-dt / slow))
-```
-
-**2. How far has a point moved since the mesh?** `a` and `b` are its millimeters per °C.
-Every mesh point has its own, they come from your calibration:
-
-```
-dz = sum of  a * (x1 - x1 at the mesh)  +  b * (x2 - x2 at the mesh)
-```
-
-The sum runs over several pairs of time constants (`fast` 2 to 20 minutes, `slow` 20 to
-300), those that fit your calibration best. One pair alone would claim to know the slow
-part better than a short calibration can.
-
-**3. Limits.** No point rises more than 25 % plus 0.01 mm beyond what the calibration
-saw, and never more than `max_correction` (0.5 mm).
-
-**An example.** One K2 Plus, bed at 50 °C, started cold. At the mesh `x1` was 27 °C and
-`x2` 23 °C. In the middle of the bed all `a` add up to 0.0053 and all `b` to 0.0058. Once
-everything has reached 50 °C, the middle should have risen by
-
-```
-0.0053 * (50 - 27) + 0.0058 * (50 - 23) = 0.28 mm
-```
-
-After 85 minutes the module was at 0.21 mm. That bed isn't a stock one, so expect other numbers
-on yours.
-
-**What is uncertain.** A calibration sees the first 30 to 60 minutes; everything after
-that is calculated, not measured. If the bed was already warm at the mesh, the module
-also compares the shape it measured with the one it expected and corrects its estimate
-of `x2`. When it can't tell how warm the bed is inside, it does nothing and the print
-soaks as usual.
-
-The calibration only measures while the bed warms up. Going from a hot bed to a much
-cooler one, for example PLA right after ABS, hasn't been tested yet.
+Experimental, off by default: instead of soaking, a print measures a fresh mesh, and a
+Klipper module moves it along with the warming bed. Setup and the maths behind it are in
+[Dynamic bed mesh](dynamic-bed-mesh.md).
 
 ## What you see during a print
 
