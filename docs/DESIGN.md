@@ -670,6 +670,11 @@ The control replaces the comparison with a soak of `soak_minutes` (ADR-036), whi
 needed more meshes and failed a good calibration when a long soak was configured. A
 refused run no longer removes the calibration from before.
 
+The raw recording (`dynamic_bed_mesh_record.json`, in the report too) is kept for a
+refused run as well, with `result` = why. A cancelled run or one ended by a failed mesh
+keeps it from the first mesh on, but only without a calibration in use: that one's
+recording stays.
+
 A bed that moves less than 0.02 mm (`NEEDED`) in that hour is `still` (ADR-049):
 `dynamic_bed_mesh.json` then holds only `still: <temp>`, a calibration from before goes to
 `.old` (another bed was fitted, following it would add a movement that no longer

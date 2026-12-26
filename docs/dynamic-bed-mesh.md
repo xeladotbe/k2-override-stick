@@ -75,9 +75,12 @@ At the end the console shows one of these:
 |---|---|
 | `done, valid up to 73C bed temperature` | Ready, the next print uses it. It counts for 3 °C more than you measured. |
 | `done, this bed hardly moves up to 73C …` | Less than 0.02 mm, there is nothing to follow. Prints up to that temperature start without a heat soak and use the mesh cache as usual. |
-| `not usable (…)` | The module can't predict your bed from this. A calibration from before stays; without one, prints keep the heat soak. |
+| `not usable (…)` | The module can't predict your bed from this. A calibration from before stays; without one, prints keep the heat soak. Please [send the measurement](#feedback) before you calibrate again, it may be a bug in the module. |
 
 Calibrate again after changing the plate or the bed's mounting.
+
+A new run replaces the old calibration, they aren't combined. So don't measure every
+temperature: after 70 °C, a run at 50 °C would leave only prints up to 53 °C covered.
 
 [`K2_HEAT_SOAK_CALIBRATE`](tuning.md#tuning-the-settings-for-your-printer) is
 independent of this and still worth running: whenever the module can't follow the bed,
@@ -161,7 +164,9 @@ max_correction: 0.4
 Results from other beds are welcome, good or bad.
 
 [`K2_REPORT`](commands.md) also writes `dynamic_bed_mesh_report.json` with your
-calibration and the last full meshes. Download it in Fluidd or Mainsail and attach it to
+calibration, the measurement behind it and the last full meshes. After a calibration that
+was `not usable` it holds that measurement, so the calculation can be repeated and checked.
+The next calibration overwrites it. Download it in Fluidd or Mainsail and attach it to
 your [GitHub discussion](https://github.com/xeladotbe/k2-override-stick/discussions). It
 contains no names of printed files, no serial number and no network address, and nothing
 is sent on its own.

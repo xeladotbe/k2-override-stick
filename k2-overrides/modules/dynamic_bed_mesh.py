@@ -1028,9 +1028,10 @@ class DynamicBedMesh:
         self.fitting = threading.Thread(target=self._fit, args=(snap, self.models, stop), daemon=True)
         self.fitting.start()
 
-    def _keep_record(self, rec):
-        """Keeps the raw recording next to the calibration, to look at it later."""
+    def _keep_record(self, rec, result):
+        """Keeps the raw recording and how it ended next to the calibration, to look at it later (REPORT=1)."""
         try:
+            rec = dict(rec, result=result)
             with open(self.record_path + '.new', 'w') as f:
                 json.dump(rec, f)
             os.replace(self.record_path + '.new', self.record_path)
@@ -1080,7 +1081,7 @@ class DynamicBedMesh:
             self.gcode.respond_info('dynamic_bed_mesh: mesh %d, %s' % (len(rec['meshes']), verdict['reason']))
             return
         self.rec, self.models = None, {}
-        self._keep_record(rec)
+        self._keep_record(rec, verdict['reason'])
         now = self.reactor.monotonic()
         try:
             if cal is not None:
@@ -1230,6 +1231,8 @@ class DynamicBedMesh:
             self._assess(self.reactor.monotonic(), stop=True)
         elif record == 'CANCEL':
             if self.rec is not None:
+                if self.rec['meshes'] and self.cal is None and self.still is None:   # else the one of the calibration in use stays
+                    self._keep_record(self.rec, 'cancelled')
                 self.rec, self.models = None, {}
                 self.state.update(calibrating='', result='cancelled')
                 gcmd.respond_info('dynamic_bed_mesh: recording cancelled, nothing calculated')
