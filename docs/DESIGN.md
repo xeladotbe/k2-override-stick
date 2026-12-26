@@ -271,7 +271,7 @@ idle ─────────────── START_PRINT ─────�
      mesh, never longer than the one in `instead`. If the module then refuses the
      mesh, the tick (`_K2_SOAK.tick`) goes back to soaking for the rest of `instead`
      and `_K2_SOAK_OVER` does not resume yet; after a pressed resume it only warns.
-     `_K2_BEGIN` sends `DYNAMIC_BED_MESH ENABLE=` with the setting on every print, so
+     `_K2_BEGIN` sends `DYNAMIC_BED_MESH ENABLE= PLATE= MAX_CORRECTION=` with the setting on every print, so
      with 1 the module also follows `stock` and `adaptive` meshes (if the print
      stays in the cells probed for it, ADR-046).
    - `load`: the profile exists and is still good (a small print then skips the
@@ -687,9 +687,12 @@ start and changes nothing. If `_K2_MESH_VERIFY` marks a mesh as measured on a mo
 bed, the next print soaks again; a later run that sees the bed move removes `still`.
 
 How far a point may be raised comes from the calibration: what it rose there plus
-25 % and 0.01 mm, never more than `max_correction` (ADR-053; 0.5 mm, 0.05 to 1, in
-`[dynamic_bed_mesh]` in `dynamic_bed_mesh.cfg` next to `printer.cfg`, which no update overwrites). The file
-keeps the measured value, so a change needs a restart but no new calibration. Until 2026-12-24 the
+25 % and 0.01 mm, never more than `max_correction` (ADR-053; 0.5 mm, 0.05 to 1). It is the
+setting `dynamic_bed_mesh_max_correction` on the stick, which `_K2_BEGIN` sends with every print
+(`MAX_CORRECTION=`, clamped, 0 = the module's own value from `[dynamic_bed_mesh]`). Before
+2026-12-26 it could only be set in a `dynamic_bed_mesh.cfg` next to `printer.cfg`, which a firmware
+update may delete; that file still works. The state file keeps the value for a print continued after a
+power cut. The calibration file keeps the measured value, so a change needs no new calibration. Until 2026-12-24 the
 limit was fixed at 0.25 mm; on the user's 70 °C calibration 63 of 81 points ran into that
 unnoticed. 0.5 mm just covers the first hour of that bed scaled to 100 °C. If
 points reach it, the result of the calibration says so. Too much correction
@@ -721,6 +724,14 @@ bed, 2026-12-21, 70 °C calibration on 50 °C runs: 67-106 % over all mesh pairs
 too much for a check). Two misses in a row move `dynamic_bed_mesh.json` to `.old`, the
 module does nothing until K2_DYNAMIC_BED_MESH_CALIBRATE measures again. Not checked while recording or
 fitting a calibration.
+
+Each plate has its own shape, so two meshes on different plates say nothing about the
+calibration. `_K2_BEGIN` sends the print's `BED_TYPE` as `PLATE=`, the state file keeps it with the
+mesh, and the check is left out if the two differ (no miss, none forgiven). It counts only
+for the print that sent it: a mesh outside a print, or before the print named its plate, has an
+unknown one. Without `BED_TYPE` both are unknown and the check runs as before. Not handled: how warm the bed is
+(ADR-054) is read against the cold shape of the plate used for the calibration, its limits below hold.
+How much the plate changes the bed's movement was not measured.
 
 Only meshes taken within the time the calibration measured count (ADR-052,
 `minutes` in the file; 50 for older files). The sign is how close the slow warmth

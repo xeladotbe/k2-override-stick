@@ -42,8 +42,8 @@ plugged in. If you edit the stick in the printer over the network, run the boots
 [by hand](configuration.md#changing-settings-later). It copies the module and restarts
 Klipper.
 
-Then type `DYNAMIC_BED_MESH` in the console. An answer that starts with
-`dynamic_bed_mesh:` means the module is there. After a later *update* of the module, switch
+Then type `K2_STATUS` in the console. A line that starts with
+`dynamic_bed_mesh module:` means the module is there. After a later *update* of the module, switch
 the printer off and on once.
 
 ### 3. Calibrate
@@ -77,7 +77,13 @@ At the end the console shows one of these:
 | `done, this bed hardly moves up to 73C …` | Less than 0.02 mm, there is nothing to follow. Prints up to that temperature start without a heat soak and use the mesh cache as usual. |
 | `not usable (…)` | The module can't predict your bed from this. A calibration from before stays; without one, prints keep the heat soak. Please [send the measurement](#feedback) before you calibrate again, it may be a bug in the module. |
 
-Calibrate again after changing the plate or the bed's mounting.
+Calibrate again after changing the bed's mounting, for example its screws or springs, or
+when the correction no longer fits after some time. The module compares the meshes of
+your prints with its prediction where it can, and [asks for a new
+calibration](#when-it-isnt-used) itself. Another plate doesn't need a new calibration:
+every print measures its own mesh, and the module doesn't compare the meshes of two
+different plates. For that the slicer has to send `BED_TYPE`, see
+[Quick start](quick-start.md).
 
 A new run replaces the old calibration, they aren't combined. So don't measure every
 temperature: after 70 °C, a run at 50 °C would leave only prints up to 53 °C covered.
@@ -94,10 +100,12 @@ At the print start the `Plan:` line says `mesh dynamic`, usually with `soak none
 [K2_OVERRIDES] Plan: PLA on High Temp Plate, bed 50C, mesh dynamic (fresh, moved along with the bed), soak none, Z-offset 0.015
 ```
 
-During the print, `DYNAMIC_BED_MESH` in the console shows what the module does right now:
+During the print, `K2_STATUS` in the console shows what the module does right now and up
+to which temperature it is calibrated:
 
 ```
-dynamic_bed_mesh: on, following; middle +0.054 mm, largest 0.061 mm, mesh 9.8 min old, 81 of 81 probe times, unknown past up to 0.001 mm
+dynamic_bed_mesh module: on, following; calibrated up to 73C, last check none yet
+  middle +0.054 mm, largest 0.061 mm, mesh 9.8 min old, 81 of 81 probe times, unknown past up to 0.001 mm
 ```
 
 - `following`: the mesh is being moved. `middle` is the correction in the middle of the bed,
@@ -109,8 +117,6 @@ The correction can keep rising for hours. It only matters for the lower part of 
 print: Klipper fades every mesh out with height, on the K2 Plus from 5 mm to 50 mm
 (`fade_start` and `fade_end` under `[bed_mesh]` in `printer.cfg`). Above that the mesh no
 longer changes the print.
-
-`K2_STATUS` shows up to which temperature the module is calibrated.
 
 ## When it isn't used
 
@@ -143,12 +149,12 @@ dynamic_bed_mesh_soak_minutes: 10
 This also works for [one material or plate](configuration.md#simple-notation).
 
 **Largest correction:** by default the module moves no point by more than 0.5 mm. To
-change that, create a file `dynamic_bed_mesh.cfg` next to `printer.cfg` and restart
-Klipper:
+change that (0.05 to 1 mm):
 
 ```
-[dynamic_bed_mesh]
-max_correction: 0.4
+[k2_settings default]
+dynamic_bed_mesh: 1
+dynamic_bed_mesh_max_correction: 0.4
 ```
 
 ## Switch it off

@@ -90,6 +90,7 @@ its variants, e.g. ABS-GF.
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
 | `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed by the bootstrap once this is `1` in the file on the stick) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](dynamic-bed-mesh.md#3-calibrate) at this bed temperature or higher; otherwise soak and cache as usual. |
 | `dynamic_bed_mesh_soak_minutes` | `0` | Only with `dynamic_bed_mesh`: soak this many minutes before the fresh mesh. The bed moves most at the beginning, so the module has less left to predict. `0` = start at once. Never longer than `soak_minutes`, which stays the soak for prints the module can't follow. |
+| `dynamic_bed_mesh_max_correction` | `0` | Only with `dynamic_bed_mesh`: the module moves no point of the mesh further than this many mm (`0.05` to `1`). `0` = the module's own value, 0.5 mm. |
 | `mesh_check_tolerance` | `0.025` | How many mm a [cached mesh](how-it-works.md#bed-mesh-cache) may be off before it is measured again, `0` = no check. |
 | `mesh_max_uses` | `20` | Measure a cached mesh again after this many prints, `0` = never. |
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |

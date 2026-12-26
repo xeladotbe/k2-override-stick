@@ -62,7 +62,7 @@ CHAMBER = 'temperature_sensor chamber_temp'
 FAST, SLOW = (2, 3, 4, 6, 8, 11, 15, 20), (20, 30, 45, 65, 90, 130, 200, 300)  # minutes
 MIX = [i / 20. for i in range(-10, 21)]
 WILD = 0.05                                    # mm: a single measurement this far off its point's curve is ignored
-SPARE, CAP, DOWN = 1.25, 0.5, 0.02             # a point may move up 25 % further than measured, never more than max_correction (default CAP, mm); this much lower
+SPARE, CAP, LOWEST, DOWN = 1.25, 0.5, 0.05, 0.02             # a point may move up 25 % further than measured, never more than max_correction (default CAP, at least LOWEST, mm); this much lower
 CONTROL, PRINT_MESH, FEW = 2, 1, 6             # meshes: the control at the end, a print's mesh, fewest for a calibration
 SURE, HOUR = 0.03, (300., 3600.)               # mm the last mesh may change the predicted movement in this time after a cold start (s)
 MARGIN, SCATTER, NEEDED = 0.25, 0.012, 0.02    # control: share of the movement / mm (RMS) it may be off; mm: less movement is no use
@@ -106,7 +106,8 @@ class DynamicBedMesh:
         self.prev, self.strikes = None, 0             # the last followed mesh, for the run time check (ADR-036)
         self.chamber_name = config.get('chamber_sensor', CHAMBER)
         self.tolerance = config.getfloat('target_tolerance', 3., minval=0.)
-        self.limit = config.getfloat('max_correction', CAP, minval=0.05, maxval=1.)
+        self.limit = self.own_limit = config.getfloat('max_correction', CAP, minval=LOWEST, maxval=1.)   # own: without MAX_CORRECTION=
+        self.plate = (None, None)                     # (print, its plate), from the macros
         self.enabled = config.getboolean('enable', False)
         self.logs = config.getboolean('log', False)
         self.heat, self.heat_before = [], []      # (time, bed C) since the start / (clock time, bed C) from the state file
@@ -153,8 +154,22 @@ class DynamicBedMesh:
         if self.still is not None:
             raise ValueError('this bed hardly moves up to %.0f C, nothing to follow' % self.still)
         cal = checked(cal)
-        cal['up'], cal['down'] = np.minimum(cal['up'], self.limit), np.minimum(cal['down'], self.limit)   # not limited yet in the file
+        cal['most'] = cal['up'], cal['down']            # not limited yet in the file
+        return self._limited(cal)
+
+    def _limited(self, cal):
+        """Puts max_correction on how far the calibration lets the points move."""
+        cal['up'], cal['down'] = [np.minimum(v, self.limit) for v in cal['most']]
         return cal
+
+    def _set_limit(self, limit):
+        """Another max_correction, also for the mesh followed now."""
+        self.limit = limit
+        if self.cal is not None:
+            self._limited(self.cal)
+            if self.track is not None:
+                px, py = [v.ravel() for v in np.meshgrid(self.track['xs'], self.track['ys'])]
+                self._shares(self.track, px, py)
 
     # ----------------------------------------------------------------- hooks
     # The module wraps a few functions of Klipper, so it also sees what Creality's own code does. The wrapped function always
@@ -342,8 +357,10 @@ class DynamicBedMesh:
                 self.prev.setdefault('gone', 0.)
                 if self.prev['lag'].shape != self.cal['slow'].shape:
                     raise ValueError('state file does not fit')
+                self.prev['plate'] = saved.get('plate')
                 if saved.get('print'):
-                    self.pending = dict(self.prev, print=saved['print'], delta=np.array(saved['delta'], float))
+                    self.pending = dict(self.prev, print=saved['print'], delta=np.array(saved['delta'], float),
+                                        limit=float(saved.get('limit', self.limit)))
         except Exception as e:
             logging.info('dynamic_bed_mesh: no usable state (%s), the bed past is unknown', e)
         self.last, self.recent, self.begin = (now, temp), [(now, temp, self._air(now))], [(now, temp)]
@@ -534,7 +551,8 @@ class DynamicBedMesh:
             logging.info('dynamic_bed_mesh: the continued print does not fit the saved mesh, not followed')
             return
         px, py = [v.ravel() for v in np.meshgrid(xs, ys)]
-        self.track = self._shares({'mesh': mesh, 'base': old['base'], 'time': now, 'shape': old['base'].shape, 'xs': xs,
+        self._set_limit(old['limit'])                  # the print's own, its start does not run again
+        self.track = self._shares({'mesh': mesh, 'base': old['base'], 'plate': old['plate'], 'time': now, 'shape': old['base'].shape, 'xs': xs,
                                    'ys': ys, 'x1': old['x1'], 'x2': old['x2'], 'fresh': old['fresh'], 'fits': True,
                                    'lag': old['lag'], 'since': now - float(old['gone'])}, px, py)
         self.enabled = self.state['enabled'] = True
@@ -542,6 +560,11 @@ class DynamicBedMesh:
         self.state.update(active=True, reason='following (print continued after a power cut)', mesh_age=0.)
         self.next_apply = self.next_save = 0.
         logging.info('dynamic_bed_mesh: print continued, its mesh is followed again')
+
+    def _plate(self, now):
+        """The plate of the running print as the macros named it (PLATE=), None if they did not (yet)."""
+        name = self._printing(now)
+        return self.plate[1] if name and self.plate[0] == name else None
 
     def _shares(self, track, px, py):
         """Adds what each point needs from the calibration."""
@@ -634,16 +657,18 @@ class DynamicBedMesh:
         at = np.array([self._at(t) for t in when])     # points x 2 x parts
         if self.prev is not None and self.rec is None and self.fitting is None:   # not while a new calibration is made
             prev, self.prev = self.prev, None
-            if not self._check(prev, px[fresh], py[fresh], base.ravel()[fresh], at[fresh]):
+            if prev.get('plate') != self._plate(now):  # each plate has its own shape, that says nothing about the calibration
+                logging.info('dynamic_bed_mesh check: left out, another plate (%s, now %s)', prev.get('plate'), self._plate(now))
+            elif not self._check(prev, px[fresh], py[fresh], base.ravel()[fresh], at[fresh]):
                 return
-        self.track = self._shares({'mesh': mesh, 'base': base, 'time': now, 'shape': base.shape, 'xs': xs, 'ys': ys,
+        self.track = self._shares({'mesh': mesh, 'base': base, 'plate': self._plate(now), 'time': now, 'shape': base.shape, 'xs': xs, 'ys': ys,
                                    'x1': at[:, 0, :].T, 'x2': at[:, 1, :].T,   # parts x points
                                    'fresh': fresh.astype(float), 'fits': bool(fresh.all()),
                                    'lag': np.zeros(len(self.cal['slow'])), 'since': now}, px, py)
         if self.rec is None and self.fitting is None:
             self.track['lag'] = self._lag(self.track, px, py)
         self.pending, self.next_save = None, 0.        # from now on a power cut needs this mesh
-        self.state.update(reason='following' if self.enabled else 'off (DYNAMIC_BED_MESH ENABLE=1)', mesh_age=0.)
+        self.state.update(reason='following' if self.enabled else 'switched off', mesh_age=0.)
         logging.info('dynamic_bed_mesh: fresh %dx%d mesh, %d of %d probe times seen', len(xs), len(ys), matched, len(px))
 
     def _heat(self, now):
@@ -860,7 +885,7 @@ class DynamicBedMesh:
         """Stops following; the mesh is kept in prev for the next run time check."""
         tr, self.track = self.track, None
         if tr is not None:
-            self.prev = dict({k: tr[k] for k in ('xs', 'ys', 'base', 'x1', 'x2', 'fresh', 'lag')}, gone=0.)
+            self.prev = dict({k: tr[k] for k in ('xs', 'ys', 'base', 'x1', 'x2', 'fresh', 'lag', 'plate')}, gone=0.)
         if tr is not None and (restore or self.bed_mesh.get_mesh() is tr['mesh']):
             try:
                 self._unapply(tr)
@@ -949,7 +974,8 @@ class DynamicBedMesh:
             'version': STATE_VERSION, 'wall': wall(), 'temp': temp, 'offset': self.offset,
             'air': sum(airs) / len(airs) if airs else None, 'fade': self.fade, 'fast': self.cal['fast'].tolist(),
             'slow': self.cal['slow'].tolist(), 'lo': self.lo.tolist(), 'hi': self.hi.tolist(), 'misses': self.strikes,
-            'heat': self._heat(now),
+            'heat': self._heat(now), 'plate': last and last.get('plate'),
+            'limit': (last or {}).get('limit', self.limit),
             'prev': None if last is None else {k: np.asarray(last[k]).tolist() for k in ('xs', 'ys', 'base', 'x1', 'x2', 'fresh', 'lag', 'gone')}})
         if self.writer is not None and self.writer.is_alive():
             if background:
@@ -1131,7 +1157,7 @@ class DynamicBedMesh:
 
     # --------------------------------------------------------------- command
 
-    cmd_DYNAMIC_BED_MESH_help = ('Move the bed mesh along with the warming or cooling bed: DYNAMIC_BED_MESH [ENABLE=0|1] [TEST=0.05] '
+    cmd_DYNAMIC_BED_MESH_help = ('Move the bed mesh along with the warming or cooling bed: DYNAMIC_BED_MESH [ENABLE=0|1] [PLATE=name] [MAX_CORRECTION=0.5] [TEST=0.05] '
                            '[RECORD=START TARGET=70 | RECORD=STOP | RECORD=CANCEL]')
 
     def cmd_DYNAMIC_BED_MESH(self, gcmd):
@@ -1144,6 +1170,11 @@ class DynamicBedMesh:
             return self._record_cmd(gcmd, record.upper())
         if gcmd.get_int('REPORT', 0, minval=0, maxval=1):
             return self._report_cmd(gcmd)
+        plate, limit = gcmd.get('PLATE', None), gcmd.get_float('MAX_CORRECTION', None, minval=0., maxval=1.)
+        if plate is not None:
+            self.plate = (self._printing(self.reactor.monotonic()), plate or None)
+        if limit is not None:                          # 0: the module's own
+            self._set_limit(max(limit, LOWEST) if limit else self.own_limit)
         enable = gcmd.get_int('ENABLE', None, minval=0, maxval=1)
         if enable is not None and self.cal is not None:
             self.enabled = bool(enable)
@@ -1154,7 +1185,7 @@ class DynamicBedMesh:
                     self._guard(self._apply, self.reactor.monotonic())
                 else:
                     self._guard(self._take_back, self.reactor.monotonic())
-                    self.state.update(active=False, reason='off (DYNAMIC_BED_MESH ENABLE=1)')
+                    self.state.update(active=False, reason='switched off')
             elif self.enabled and self.lo is not None:
                 self.state['reason'] = 'no fresh mesh yet'
         s = self.state

@@ -153,6 +153,12 @@
 #     'ABS': 10,
 #     }
 #
+# === dynamic_bed_mesh_max_correction ===
+#   Only with dynamic_bed_mesh: the module moves no point of the mesh further
+#   than this (mm, 0.05 to 1). 0 = the module's own value, 0.5.
+#
+# variable_dynamic_bed_mesh_max_correction: 0.4
+#
 # === mesh_check_tolerance ===
 #   Before a cached mesh is used, 9 points are probed and compared with the
 #   same points probed when it was measured. If they differ by more than this
