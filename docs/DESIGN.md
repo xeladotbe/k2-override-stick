@@ -181,9 +181,12 @@ idle ─────────────── START_PRINT ─────�
    `MATERIAL`/`BED_TYPE` and the `K2_*` params, resolves the settings, the bed
    temperatures, whether the print is small (shoelace area over the
    `exclude_object` polygons against the probed area from `[bed_mesh]`
-   `mesh_min`/`mesh_max`; if that can't be read, no print counts as small,
-   with a warning, since a guessed bed size would skip soaks on a smaller
-   bed; the app emits
+   `mesh_min`/`mesh_max`, plus the longer side of the rectangle around all
+   objects against `small_print_max_size`: coverage alone let four 50 mm cubes
+   in the corners, 9 % of the bed, skip the soak; a prime tower is no object,
+   so the size in the file's header counts too, see Firmware behavior; if the
+   bed size can't be read, no print counts as small, with a warning, since a
+   guessed bed size would skip soaks on a smaller bed; the app emits
    `EXCLUDE_OBJECT_DEFINE` before `START_PRINT`), the mesh profile
    `bed_mesh_<bed>c_<chamber>c_<plate>`, the mesh action and the soak:
    - `stock`: the app measured while preparing this job (`_K2.fresh_mesh`,
@@ -670,12 +673,14 @@ reads such sections was rejected: a firmware update can remove it, and a
 missing module stops Klipper. The bootstrap translates them into
 `USER_CONFIG` maps, appended as variables, so the macros know only one
 notation. Precedence per setting: (material + profile, see below) material on
-plate > material > default on plate > default > `00_defaults.cfg`; every user value beats every shipped one,
+plate > material > the same for the base material (below) > default on plate >
+default > `00_defaults.cfg`; every user value beats every shipped one,
 so `soak_minutes` under `default` also replaces the shipped ABS value. A
 setting that is also a `variable_` in the same file is merged slot by slot
 (the shipped default drops out, as for any `variable_`); the same slot twice is
 an error. The map is written out in full (every material and plate named), since
-`_K2_PLAN`'s fallbacks differ from the precedence for partial dicts (below).
+it merges both layers: a user's `default on <plate>` beats the shipped ABS value
+too, so ABS has to name that plate.
 `custom/00_user_config.cfg` is regenerated from the parsed file when it has
 headings (comments are lost there), else copied byte for byte. The list of
 per-material settings in `user_config.py` must match `_K2_PLAN`'s `names`.
@@ -710,6 +715,23 @@ material name by its shape, so unlike the IDs there is no check for a profile on
 the top level or without braces. `K2_*` params have profile variants: see
 below.
 
+**Base material** (ADR-032, 2026-12-19). PLA-CF, PETG-CF or ABS-GF used to fall
+back to `default`: ABS-GF soaked 15 minutes where ABS got 35, and a Z-offset set
+for PLA didn't reach PLA-CF. What a material doesn't set itself now comes from
+the part before its first `-`, plates and profiles included, and only then from
+`default`. It is a rule, not a list of variants (user decision): every variant
+among the 49 filament types in Creality Print's profiles is written that way, and
+a new one needs no update. A base nobody configured (`S-PAHT` → `S`) falls through
+to `default`. The material's own values come first as a whole, even a plain
+`[k2_settings PLA-CF]` before `[k2_settings PLA with profile eSUN PLA-CF]`, so
+only settings that came from `default` before have changed. The base's profiles
+count because the slicer sends some fiber-filled profiles as the plain type and
+others as the variant. `K2_*` params don't fall back: they beat the config, so
+`K2_Z_OFFSET_PLA` would override an explicit `[k2_settings PLA-CF]`. Such a
+value has the source `from PLA` (`Plan:` and `Z-offset` lines, `K2_STATUS`,
+`K2_REPORT`), except where `user_config.py` had to write it into the variant's
+own map.
+
 `USER_CONFIG` is defined twice: `00_defaults.cfg` with every setting, then
 the user's `00_user_config.cfg`. Klipper merges same-named sections key by key
 (later file wins), so the user file overrides whole settings, never parts of
@@ -718,12 +740,14 @@ overwrite it.
 
 For every setting in `USER_CONFIG`:
 `[MATERIAL][profile][BED_TYPE]` → `[MATERIAL][profile]['default']` →
-`[MATERIAL][BED_TYPE]` → `[MATERIAL]['default']` → top-level `'default'`
-(→ `[BED_TYPE]` / `['default']` inside it, if it is a dict).
-Known gap: a material's per-plate dict without its own `'default'` falls back
-to the top-level `'default'` as a whole; if that is a dict too, the value
-becomes `0` (Jinja's `|float` on a dict). [configuration.md](configuration.md) asks to give a per-plate
-top-level `'default'` its own `'default'`.
+`[MATERIAL][BED_TYPE]` → `[MATERIAL]['default']` → the same four for the base
+material → top-level `'default'` (→ `[BED_TYPE]` / `['default']` inside it, if it
+is a dict). `_K2_PLAN` collects every value that applies, least specific first,
+and takes the last one. Up to 0.8.0 a material's per-plate dict without its own
+`'default'` fell back to the top-level `'default'` as a whole and became `0` if
+that was a dict too; now that dict's value for the plate counts. A per-plate
+top-level `'default'` still needs its own `'default'`
+([configuration.md](configuration.md) asks for it): plates it doesn't list get `0` otherwise.
 
 Then, if `tune_profile` (one string for all prints: off | good | best; the
 user chose a single switch over per-material values; `K2_TUNE_PROFILE=` on the
@@ -735,11 +759,17 @@ too differently between 50 and 70 °C to borrow), that tier's values replace
 `K2_TUNE` 50 °C suggested 15 min where 5 gave good PLA first layers):
 `soak_minutes` from the config is a cap, the tuned soak only applies if it is
 shorter; otherwise the source reads `config, K2_TUNE <tier> <temp>C suggests
-<n>` (`Plan:` line, `K2_STATUS`). A `K2_SOAK_MINUTES=` param still sets it
+<n>` (`Plan:` line, `K2_STATUS`; `from PETG, …` for PETG-CF). A `K2_SOAK_MINUTES=` param still sets it
 outright. Second exception: `mesh_check_tolerance` and
 `mesh_stable_tolerance` set to 0 in the config stay 0, since 0 means "don't
 check" and their default is not 0, so a 0 can only be deliberate; the source
 then reads `config (0, off), K2_TUNE … suggests <n>`.
+Third exception: a result with `reached: False` (stopped at `MAX_MINUTES`)
+supplies no `soak_minutes` and no `soak_stable_mm_per_min`. Both are computed
+against the last measured value, which is not the settled one there; a run with
+`MAX_MINUTES=10` cut the ABS soak from 35 to 10 minutes. The source reads
+`config, K2_TUNE <tier> <temp>C did not settle`. A warm start with `FORCE=1`
+is not covered: it saves `reached: True`.
 Before, `tune_profile` switched a check the user had turned off back on (2026-11-13). `soak_stable_mm_per_min` is not in that group: its default
 *is* 0, so a config 0 can't be told from an unset value. Results saved before
 the tiers existed
@@ -751,7 +781,8 @@ it).
 Then the `K2_*` params from the `START_PRINT` line win, most specific last:
 `K2_<NAME>` < `K2_<NAME>_<M>` < `K2_<NAME>_<M>_<B>` < `K2_<NAME>_<M>_<P>` <
 `K2_<NAME>_<M>_<P>_<B>` (ADR-026: the profile beats the plate; `<M>`/`<P>`/`<B>`
-upper case, spaces and `-` → `_`). A variant for another material, profile or
+upper case, spaces and `-` → `_`). A variant for another material (the base
+material too, see above), profile or
 plate is skipped without a message, since one slicer line serves every filament. `..._DEFAULT` names are rejected on purpose (use the
 material-wide name). Values: at most one leading `-` and one `.`, digits
 otherwise. `MATERIAL`/`FILAMENT_PROFILE` (after the cut)/`BED_TYPE`: letters, digits and ` _.+-` only, since they
@@ -923,6 +954,14 @@ with soak + 120 s and the heaters switched off mid-soak.
 - Older firmware's app was seen calling `BED_MESH_CALIBRATE_START_PRINT
   GCODE_FILE=...` (without `BED_TEMP`) for Print Calibration instead; that path
   sets phase `app_mesh`.
+- `virtual_sdcard.cur_print_data` holds the running file's parsed header (shown
+  on V1.1.6.4 and V1.1.8.0, not yet on V1.1.3.13); on V1.1.8.0 it is set when
+  `START_PRINT` runs. Its `metadata.model_info` has `MINX`..`MAXY`: with
+  Creality Print 7.3 the rectangle around the objects and the prime tower,
+  without skirt and supports (2026-12-19: a two-color 35 mm cube reaches 184 mm
+  with its tower). Orca's K2 profile writes `first_layer_print_min`/`max` there,
+  so a skirt may count too. After a print it keeps that print's data, hence the
+  check of `filename`; without it only the objects count.
 - `custom_macro.default_bed_temp` is 50 on this printer; Creality's mesh macro
   uses it unless `BED_TEMP` is passed and higher.
 - Moonraker's `gcode_store` keeps only the last 1000 lines.
@@ -978,3 +1017,12 @@ a user's report then says exactly what they run).
 Preview the notes locally with `python .github/scripts/release_notes.py
 v0.4.0` before the tag exists. The workflow builds the ZIP itself: a release
 created by its token wouldn't trigger a second workflow.
+
+Pre-releases: a tag with a hyphen, e.g. `v0.9.0-beta.1`. The workflow marks it as
+a GitHub pre-release, which can't become `releases/latest`, so the download links
+in the docs and the README badge stay on the last final version. Tag it on the
+version's own branch and leave `main` on the last final version: people read the
+docs there and download `latest`. Don't name that branch like the final tag,
+`git push origin v0.9.0` would match both and fail. The notes of a pre-release
+start with a hint and list what changed since the previous tag; those of a final
+version list everything since the last final one.

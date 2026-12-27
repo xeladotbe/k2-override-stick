@@ -96,10 +96,20 @@ checks your bed for that and suggests `0` if it happens.
 ### Small prints
 
 A print whose objects cover less than `small_print_coverage_pct` of the bed
-skips the soak. The size comes from the object outlines the slicer writes for
-**Exclude Object**; if your G-code has none, no print counts as small. With `small_print_adaptive_mesh: 1` only the area around the
-print is probed (not cached). With `0` it uses the cached full-bed mesh, and the
-soak is only skipped if that mesh can be used.
+skips the soak, as long as all objects together are at most
+`small_print_max_size` (150 mm) wide and deep. Four small parts in the corners
+or one long bar cover little of the bed, but they reach across the whole dome it
+forms while heating, so they get the soak; the console then says
+`Not a small print`. The prime tower of a multi-color print counts as well: a
+small part in the middle of the bed with its tower in a corner gets the soak.
+
+The size comes from the object outlines the slicer writes for **Exclude
+Object**; if your G-code has none, no print counts as small. The prime tower
+isn't one of these objects. It counts through the print size Creality Print
+writes into the file; without that size only the objects count. With
+`small_print_adaptive_mesh: 1` only the area around the print is probed (not
+cached). With `0` it uses the cached full-bed mesh, and the soak is only skipped
+if that mesh can be used.
 
 ## Bed mesh cache
 

@@ -1,6 +1,6 @@
 # K2 Override Stick
 
-[![Release](https://img.shields.io/github/v/release/xeladotbe/k2-override-stick?display_name=tag)](https://github.com/xeladotbe/k2-override-stick/releases)
+[![Release](https://img.shields.io/github/v/release/xeladotbe/k2-override-stick?display_name=tag)](https://github.com/xeladotbe/k2-override-stick/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Klipper](https://img.shields.io/badge/Klipper-macros-5a9e5a.svg)](https://www.klipper3d.org/)
 ![Tested on K2 Plus](https://img.shields.io/badge/tested-K2%20Plus-00a1ff.svg)
@@ -43,7 +43,7 @@ from the download to the first print.
 | [Tuning and leveling](docs/tuning.md) | `K2_TUNE`, leveling the bed screws |
 | [Console commands](docs/commands.md) | all commands at a glance |
 | [How it works](docs/how-it-works.md) | print start, heat soak, mesh cache, console messages |
-| [Troubleshooting](docs/troubleshooting.md) | problems, updates, firmware updates, uninstalling, limitations |
+| [Troubleshooting](docs/troubleshooting.md) | problems, updates, pre-releases, firmware updates, uninstalling, limitations |
 | [Manual installation](docs/manual-installation.md) | without a stick and without SSH |
 | [Design notes](docs/DESIGN.md) | for developers: decisions and firmware findings |
 
