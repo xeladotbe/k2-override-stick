@@ -1,0 +1,37 @@
+# Runs the private tests on every push. Needs the secret CODE_TOKEN: a token that may only read repositories.
+name: tests
+
+on:
+  push:
+    branches: ['**']
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [no-network, only-network]
+    runs-on: build
+    container:
+      image: python:3.13
+    timeout-minutes: 30
+    steps:
+      - name: Get the code and the tests
+        env:
+          TOKEN: ${{ secrets.CODE_TOKEN }}
+          SERVER: ${{ github.server_url }}
+          REPO: ${{ github.repository }}
+        run: |
+          [ -n "$TOKEN" ] || { echo "The secret CODE_TOKEN is missing (Settings, Actions, Secrets)"; exit 1; }
+          get() { git -c http.extraHeader="Authorization: token $TOKEN" clone -q "$SERVER/$1.git" "$2"; }
+          get "$REPO" code && git -C code checkout -q "$GITHUB_SHA"
+          get "$REPO-tests" tests
+          git -C code worktree add -q ../main origin/main   # tools/ is only on main
+          git -C code log -1 --format='code  %h %s'
+          git -C tests log -1 --format='tests %h %s'
+      - name: Install Python packages
+        run: pip install -q --root-user-action=ignore numpy jinja2 pyyaml
+      - name: Run the tests
+        run: |
+          export K2_SIM_REPO="$PWD/code" K2_REPO="$PWD/code" K2_GIT="$PWD/code" K2_TOOLS="$PWD/main/tools" K2_WORKERS=1
+          python tests/run_all.py --${{ matrix.part }}
