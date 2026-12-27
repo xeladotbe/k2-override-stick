@@ -128,7 +128,7 @@ class DynamicBedMesh:
         self.state = {'enabled': self.enabled, 'active': False, 'reason': 'starting', 'middle': 0., 'largest': 0.,
                       'unsure': None, 'mesh_age': 0., 'matched': 0, 'points': 0, 'covered': [], 'checked': None,
                       'strikes': 0, 'calibrating': '', 'recorded': 0,   # calibrating: '' | mesh (measure the next one) | wait
-                      'result': ''}
+                      'result': '', 'long_warm': None}   # long_warm: warm for longer than the calibration measured, or cooling
         self.still = None                              # C: up to this bed target the bed hardly moves (measured), nothing to follow
         try:
             self.cal = self._load(path)
@@ -667,8 +667,9 @@ class DynamicBedMesh:
                                    'lag': np.zeros(len(self.cal['slow'])), 'since': now}, px, py)
         if self.rec is None and self.fitting is None:
             self.track['lag'] = self._lag(self.track, px, py)
+        self.track['partial'] = self._partial(now)     # the macros ask for ready right after the mesh
         self.pending, self.next_save = None, 0.        # from now on a power cut needs this mesh
-        self.state.update(reason='following' if self.enabled else 'switched off', mesh_age=0.)
+        self.state.update(reason=(self.track['partial'] or 'following') if self.enabled else 'switched off', mesh_age=0.)
         logging.info('dynamic_bed_mesh: fresh %dx%d mesh, %d of %d probe times seen', len(xs), len(ys), matched, len(px))
 
     def _heat(self, now):
@@ -822,7 +823,7 @@ class DynamicBedMesh:
         if self.bed_mesh.get_mesh() is not tr['mesh']:
             self._drop('mesh replaced')
             return
-        partial = self._partial(now)
+        partial = tr['partial'] = self._partial(now)
         if partial:
             self._take_back(now)
             self.state.update(active=False, reason=partial)
@@ -930,6 +931,8 @@ class DynamicBedMesh:
             self.state['reason'] = 'no fresh mesh yet' if self.hooked else 'no probe to hook (firmware changed?)'
         self._advance(eventtime)
         self.state['unsure'] = round(self._unsure(), 4)
+        x1, x2 = (self.lo + self.hi) / 2.
+        self.state['long_warm'] = self._beyond(x1[:, None], x2[:, None])
         if self.track is not None:
             self.state['mesh_age'] = round((eventtime - self.track['time']) / 60., 1)
             if eventtime >= self.next_apply and (self.enabled or self.applied):
@@ -1320,7 +1323,8 @@ class DynamicBedMesh:
     def get_status(self, eventtime=None):
         """What the macros see as printer.dynamic_bed_mesh."""
         up_to = None if self.cal is None else max(c['target'] for c in self.cal['covered']) + self.tolerance
-        ready = self.enabled and self.track is not None and self.track['fits']   # it took the active mesh and will move all of it along
+        tr = self.track                                # ready: it took the active mesh and moves it along where the print is
+        ready = self.enabled and tr is not None and (tr['fits'] or tr.get('partial', '') is None)
         still_to = None if self.still is None else self.still + self.tolerance
         return dict(self.state, up_to=up_to, still_to=still_to, ready=ready)   # the highest bed target it can follow / the bed is still (C)
 

@@ -87,7 +87,7 @@ its variants, e.g. ABS-GF.
 | `soak_stable_mm_per_min` | `0` | [Dynamic soak](how-it-works.md#dynamic-soak): start once the bed rises no faster than this, `0` = off. Needs `soak_minutes` above 7. |
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
 | `small_print_max_size` | `150` | A small print must also be at most this many mm wide and deep, all objects and the prime tower together, `0` = no limit. |
-| `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. |
+| `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. With `dynamic_bed_mesh` also for larger prints: `0` = always a full fresh mesh. |
 | `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed by the bootstrap once this is `1` in the file on the stick) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](dynamic-bed-mesh.md#3-calibrate) at this bed temperature or higher; otherwise soak and cache as usual. |
 | `dynamic_bed_mesh_soak_minutes` | `0` | Only with `dynamic_bed_mesh`: soak this many minutes before the fresh mesh. The bed moves most at the beginning, so the module has less left to predict. `0` = start at once. Never longer than `soak_minutes`, which stays the soak for prints the module can't follow. |
 | `dynamic_bed_mesh_max_correction` | `0` | Only with `dynamic_bed_mesh`: the module moves no point of the mesh further than this many mm (`0.05` to `1`). `0` = the module's own value, 0.5 mm. |

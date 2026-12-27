@@ -258,7 +258,14 @@ idle ─────────────── START_PRINT ─────�
      `mesh_temp` (`up_to` in its status) and knows the bed's past (`unsure`
      <= 0.02). A plain `BED_MESH_CALIBRATE_STOCK` for this print only
      ('default'), no soak, no reference points, no drift check; the cache stays
-     as it was (the mesh is of a bed that has not settled). Otherwise
+     as it was (the mesh is of a bed that has not settled). `around` in the plan: it is
+     only measured around the print (`GCODE_FILE=` as for `adaptive`), whatever the size,
+     since nothing outside is used or cached. Not if the bed was warm for longer than the
+     calibration measured or is cooling (`long_warm` in the module's status, the rule of
+     ADR-052): then the module reads from the shape of the full mesh how warm the bed is
+     (ADR-054). Nor with an object without outline, or `small_print_adaptive_mesh: 0`. If the
+     print reaches points that were not probed, `_K2_MESH_REACHES` measures the full mesh
+     right away instead of falling back to the soak. Otherwise
      `follow_why` says why, the console too, and the print soaks as usual.
      The module can still refuse the fresh mesh. `_K2_START_STOCK` (after the
      mesh) and `_K2_FINALIZE` (Creality's start can load a profile) check its
