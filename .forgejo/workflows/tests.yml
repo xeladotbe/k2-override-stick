@@ -1,4 +1,5 @@
 # Runs the private tests on every push. Needs the secret CODE_TOKEN: a token that may only read repositories.
+# The tests come from the branch of the same name in the tests repository, else from its main. A tag needs the same tag there.
 # A tag vX.Y.Z is also published on GitHub once every test passed (.github/workflows/release.yml builds the release
 # there). Needs the secret PUBLIC_TOKEN: a GitHub token for the public repository, Contents and Workflows read/write.
 name: tests
@@ -29,6 +30,10 @@ jobs:
           get() { git -c http.extraHeader="Authorization: token $TOKEN" clone -q "$SERVER/$1.git" "$2"; }
           get "$REPO" code && git -C code checkout -q "$GITHUB_SHA"
           get "$REPO-tests" tests
+          case "$GITHUB_REF" in
+            refs/tags/*) git -C tests checkout -q "$GITHUB_REF" || { echo "The tests repository has no tag $GITHUB_REF_NAME: push it there first, then run this again"; exit 1; } ;;
+            *) git -C tests checkout -q --detach "origin/$GITHUB_REF_NAME" 2>/dev/null || echo "No tests branch $GITHUB_REF_NAME, using main" ;;
+          esac
           git -C code worktree add -q ../main origin/main   # tools/ is only on main
           git -C code log -1 --format='code  %h %s'
           git -C tests log -1 --format='tests %h %s'
