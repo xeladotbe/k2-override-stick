@@ -85,6 +85,10 @@ rm -f "$CUSTOM_DIR/.variables.cfg"
 EXTRAS_DIR="/usr/share/klipper/klippy/extras"
 rm -f "${EXTRAS_DIR:?}/dynamic_bed_mesh.cfg" "${EXTRAS_DIR:?}/dynamic_bed_mesh.py" "${EXTRAS_DIR:?}/dynamic_bed_mesh.pyc"
 rm -f "${EXTRAS_DIR:?}/k2_macro_cache.cfg" "${EXTRAS_DIR:?}/k2_macro_cache.py" "${EXTRAS_DIR:?}/k2_macro_cache.pyc"
+for name in k2_config.cfg k2_config.py k2_config.pyc k2_user_config.py k2_user_config.pyc; do
+    rm -f "${EXTRAS_DIR:?}/$name"
+done
+rm -f "${CUSTOM_DIR:?}/00_user_config.bak"
 for name in .json .json.old _state.json _record.json _meshes.json _report.json _log.csv; do
     rm -f "$CONFIG_DIR/dynamic_bed_mesh$name"
 done

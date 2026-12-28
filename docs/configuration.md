@@ -109,6 +109,36 @@ The `screw_*` settings of `K2_SCREWS_TILT` are listed under
 
 ## Changing settings later
 
+### From the console
+
+`K2_SET` changes any setting without editing a file, `K2_SAVE` keeps it:
+
+```
+K2_SET Z_OFFSET=0.0175 MATERIAL=PETG PLATE="High Temp Plate"
+K2_SET SOAK_MINUTES=20 SMALL_PRINT_COVERAGE_PCT=10 MATERIAL=PETG
+K2_SAVE
+```
+
+- **What it applies to:** `MATERIAL`, `PLATE` and `PROFILE` (filament profile) are
+  optional and work like the [headings](#simple-notation). `PROFILE` needs `MATERIAL`.
+  Without any of them it's the value under `[k2_settings default]`.
+- **From when:** from the next print on. Without `K2_SAVE` the change is gone after the
+  next restart. `K2_STATUS` lists what isn't saved yet.
+- **Where it is saved:** in the settings file on the printer, and in the one on the stick
+  if it is plugged in. Your comments stay, and the previous version is kept next to it as
+  `00_user_config.bak`. If the stick is out, it gets the change when you plug it in again,
+  unless you changed the same setting on it meanwhile.
+- **A restart is still needed** for `macro_cache`, and for `dynamic_bed_mesh` if its module
+  isn't installed yet: save, then switch the printer off and on with the stick plugged in.
+
+**Keep a Z-offset you set on the display:** adjust it during the print and run `K2_SAVE`,
+during the print or after it (before the next one ends). It is saved only for this material
+on this plate, or for the filament profile on this plate if the profile has its own Z-offset.
+A Z-offset that comes from the slicer (`K2_Z_OFFSET=`, `K2_FILAMENT_Z_OFFSET`) can't be saved
+this way, change it in the slicer.
+
+### In the file
+
 The copy on the stick is the one that counts. The bootstrap applies it and
 restarts Klipper, so change it while nothing is printing.
 

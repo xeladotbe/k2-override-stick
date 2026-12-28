@@ -368,6 +368,18 @@ check_user_cfg() {
     return 0
 }
 
+# Settings that K2_SAVE wrote on the printer while the stick was out or not writable: entered on the stick first, or its
+# older values would come back. A value changed on the stick since then stays.
+UNSAVED="$CACHE_DIR/unsaved_settings.json"
+if [ -f "$UNSAVED" ] && [ -f "$STICK_ROOT/$USER_CFG" ]; then
+    if note=$("$KLIPPER_PYTHON" -I "$SCRIPT_DIR/user_config.py" --carry "$STICK_ROOT/$USER_CFG" "$STICK_ROOT/00_defaults.cfg" "$UNSAVED" 2>/dev/null); then
+        rm -f "$UNSAVED"
+        logger -t k2-overrides "Entered the settings saved by K2_SAVE on the stick. $note"
+    else
+        logger -t k2-overrides "WARNING: could not enter the settings saved by K2_SAVE on the stick, trying again next time"
+    fi
+fi
+
 REJECTED=""
 GENERATED_DIR="$SCRIPT_DIR/generated"
 mkdir -p "$GENERATED_DIR"
@@ -399,8 +411,9 @@ if [ -f "$STICK_ROOT/$USER_CFG" ]; then
 fi
 
 # Our Klipper modules (docs/DESIGN.md: "Installing the module"): each installed only while the user's settings switch it
-# on somewhere, removed otherwise. Its section lies next to it, k2_overrides.cfg includes it with a wildcard. A problem
-# here never ends the run: without dynamic_bed_mesh prints soak as usual, without k2_macro_cache Klipper starts slower.
+# on somewhere, removed otherwise (k2_config: always). Its section lies next to it, k2_overrides.cfg includes it with a wildcard. A problem
+# here never ends the run: without dynamic_bed_mesh prints soak as usual, without k2_macro_cache Klipper starts slower,
+# without k2_config there is no K2_SET and K2_SAVE.
 module_wanted() {  # <setting> <regex of the value that switches it on>
     awk -v name="$1" -v value="$2" '
         /^[^[:space:]#;]/ { on = 0 }
@@ -432,11 +445,11 @@ module_failed_file() {
 MODULES_NEW=""
 MODULES_UPDATED=""
 
-install_module() {  # <module> <what it imports> <setting> <regex as in module_wanted>
+install_module() {  # <module> <what it imports> <setting, '' = always> <regex as in module_wanted>
     MODULE_SRC="$STICK_ROOT/modules/$1"
     MODULE_DST="$EXTRAS_DIR/$1"
 
-    if module_wanted "$3" "$4" && [ -f "$MODULE_SRC.py" ] && [ -f "$MODULE_SRC.cfg" ]; then
+    if { [ -z "$3" ] || module_wanted "$3" "$4"; } && [ -f "$MODULE_SRC.py" ] && [ -f "$MODULE_SRC.cfg" ]; then
         if [ ! -d "$EXTRAS_DIR" ]; then
             module_note "WARNING: $1 not installed, there is no $EXTRAS_DIR"
         elif cmp -s "$MODULE_SRC.py" "$(module_failed_file "$1")"; then
@@ -478,6 +491,19 @@ install_module() {  # <module> <what it imports> <setting> <regex as in module_w
 
 install_module dynamic_bed_mesh numpy dynamic_bed_mesh '1([.]0*)?([^0-9.]|$)'
 install_module k2_macro_cache jinja2 macro_cache "[\"']on[\"']"
+
+# k2_config changes the settings file with the same code that checks it here: first that file, then the module.
+USER_CONFIG_PY="$EXTRAS_DIR/k2_user_config.py"
+if [ -d "$EXTRAS_DIR" ] && [ -f "$STICK_ROOT/modules/k2_config.py" ] && ! cmp -s "$SCRIPT_DIR/user_config.py" "$USER_CONFIG_PY"; then
+    if put_file "$SCRIPT_DIR/user_config.py" "$USER_CONFIG_PY"; then
+        if [ -f "$EXTRAS_DIR/k2_config.cfg" ] && cmp -s "$STICK_ROOT/modules/k2_config.py" "$EXTRAS_DIR/k2_config.py"; then
+            MODULES_UPDATED="$MODULES_UPDATED k2_config"
+        fi
+    fi
+fi
+if cmp -s "$SCRIPT_DIR/user_config.py" "$USER_CONFIG_PY"; then
+    install_module k2_config "ast, configparser" ''
+fi
 
 # A .cfg that an earlier bootstrap installed but that is no longer one of ours
 # (gone from the stick, renamed, retired, or now ignored) would otherwise stay

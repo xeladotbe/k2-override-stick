@@ -814,6 +814,32 @@ ours, the cache stays off; one that did so after ours keeps its own. Whatever is
 `bytecode_cache` doesn't help: it only works with template loaders, Klipper uses
 `from_string`. klippy.log says how many macros came from the cache and the seconds.
 
+**Saving settings** (`modules/k2_config.py`, always installed, #22): `K2_SET` and `K2_SAVE`.
+Macros can't write files. How a file is changed is in `scripts/user_config.py`, which the
+bootstrap also copies to `extras/k2_user_config.py`: one set of rules for checking,
+translating and changing.
+
+- `K2_SET` keeps a list of changes and enters all of them into the content of the files, in
+  memory. The macros get what a restart with these files would give them, so there is
+  no second set of rules for what wins.
+- A change goes into the notation the file already uses for that setting: the line under the matching
+  heading, a new line or heading, or the `variable_` value. The copy Klipper reads only
+  gets `variable_`. Afterwards the new content is translated: if one of the changed settings
+  doesn't have its value or anything else differs, nothing is written.
+- `K2_SAVE` writes the printer's copy, then the stick's file. If the printer's copy was the
+  translation of the stick's file before, it is afterwards too, so the next bootstrap
+  finds no difference and doesn't restart Klipper. Otherwise (edited on the stick, not
+  applied yet) both are changed on their own.
+- Stick out or not writable: `unsaved_settings.json` holds each change with the value
+  before it. The bootstrap (`user_config.py --carry`) enters it on the stick only if the
+  stick still has that old value; another one is the user's newer edit and stays.
+- The display's Z-offset is `homing_origin.z`. It counts as set by the user if it differs from
+  what our print start applied (plan or `K2_FILAMENT_Z_OFFSET`, plus `mesh_shift`, not below
+  `min_z_offset`); `mesh_shift` is taken off, it belongs to that one mesh. `_K2_RESET`
+  clears the offset at the end of a print, so `_K2_KEEP_Z_OFFSET` remembers it just before.
+- Files are only touched in one background thread, in the order of the commands: a slow
+  stick must not stop Klipper's own thread during a print.
+
 **`DYNAMIC_BED_MESH REPORT=1`** (ADR-056, called by `K2_REPORT`) writes
 `dynamic_bed_mesh_report.json`: model, firmware, version, calibration with its raw
 meshes, collected meshes, status. Every value is picked by name and the state file is

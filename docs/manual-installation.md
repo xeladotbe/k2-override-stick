@@ -15,7 +15,8 @@ feedback is welcome.
    `k2-overrides` folder. The `scripts` and `modules`
    folders aren't needed (for the experimental modules see
    [dynamic bed mesh](#dynamic-bed-mesh-by-hand) and
-   [macro cache](#macro-cache-by-hand) below). To change
+   [macro cache](#macro-cache-by-hand) below, for `K2_SET` and `K2_SAVE`
+   [Changing settings from the console](#changing-settings-from-the-console)). To change
    settings, also upload `00_user_config.advanced.example` and rename it to
    `00_user_config.cfg`; it explains every setting. Without it, the defaults
    apply. The simple notation (`[k2_settings ...]` headings) doesn't work here:
@@ -119,3 +120,24 @@ without it, copy the files again.
 **Switching it off:** delete `k2_macro_cache.cfg` from that folder on the printer, then
 `FIRMWARE_RESTART`. When uninstalling, also delete `k2_macro_cache.py` there and
 `/mnt/UDISK/.k2-overrides/macro_cache.bin`.
+
+## Changing settings from the console
+
+[`K2_SET` and `K2_SAVE`](configuration.md#from-the-console) need a Klipper module as well, so SSH is
+required:
+
+1. In the unpacked `k2-overrides` folder on your computer, copy these files to the printer.
+   The second command gives the last one a new name:
+
+   ```
+   scp -O modules/k2_config.py modules/k2_config.cfg root@<printer-ip>:/usr/share/klipper/klippy/extras/
+   scp -O scripts/user_config.py root@<printer-ip>:/usr/share/klipper/klippy/extras/k2_user_config.py
+   ```
+
+2. Run `FIRMWARE_RESTART`.
+
+`K2_SAVE` then writes to `custom/00_user_config.cfg` and creates it if it isn't there.
+
+**New version:** copy all three files again, then switch the printer off and on. **After a
+firmware update** they may be gone, copy them again. **When uninstalling,** delete
+`k2_config.cfg`, `k2_config.py` and `k2_user_config.py` from that folder.

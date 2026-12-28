@@ -13,6 +13,8 @@ that live on a USB stick, so they can be set up again after a firmware update or
 factory reset. Pull the stick and the printer behaves like stock again.
 
 - **Z-offset per material and build plate**, set in one file on the stick.
+- **Change settings from the console** with `K2_SET` and keep them with `K2_SAVE`,
+  also a Z-offset you set on the display during a print.
 - **Heat soak before the print.** The print is paused meanwhile, so cancelling
   works at any time.
 - **Bed mesh cache:** measured once per bed temperature and plate, and checked

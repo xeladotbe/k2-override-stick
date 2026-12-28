@@ -2,8 +2,11 @@
 # With <out.cfg>: checks the file and writes what Klipper gets, [k2_settings ...] turned into USER_CONFIG variables.
 # Without: checks the file as Klipper would read it. Exit 0 = fine, 3 = rejected (stdout: where, then why),
 # anything else = not checked. Why and how: docs/DESIGN.md, "Settings resolution".
+# --carry <00_user_config.cfg> <00_defaults.cfg> <changes.json>: enters what K2_SAVE could not write to the stick.
+# The k2_config module imports this file (as k2_user_config.py) to change single settings, see "Changing single settings".
 import ast
 import codecs
+import copy
 import io
 import json
 import os
@@ -31,7 +34,7 @@ class Schema(object):
     choices = {setting: allowed values} for those with one value for all prints."""
     def __init__(self, defaults):
         schema = ast.literal_eval(defaults.get(SETTINGS, 'variable_schema'))
-        names = list(schema)
+        names = self.names = tuple(schema)
         self.per_material = tuple(n for n in names if schema[n].get('per_material'))
         self.choices = dict((n, tuple(schema[n]['choices'])) for n in names if 'choices' in schema[n])
         self.simple = self.per_material + tuple(n for n in names if n in self.choices)
@@ -50,8 +53,10 @@ def read_bytes(path):
 
 
 def read_config(path):
-    data = read_bytes(path)
+    return parse_config(read_bytes(path), os.path.basename(path))
 
+
+def parse_config(data, name='00_user_config.cfg'):
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)) or b'\0' in data:
         raise Rejected('encoding', 'the file is saved as UTF-16 or holds zero bytes, save it as UTF-8')
     if data.startswith(codecs.BOM_UTF8):
@@ -63,10 +68,10 @@ def read_config(path):
 
     if sys.version_info[0] >= 3:
         parser = configparser.RawConfigParser(strict=False, inline_comment_prefixes=(';', '#'))
-        parser.read_file(text, os.path.basename(path))
+        parser.read_file(text, name)
     else:
         parser = configparser.RawConfigParser()
-        parser.readfp(text, os.path.basename(path))
+        parser.readfp(text, name)
     return parser
 
 
@@ -350,45 +355,299 @@ def render(parser):
     return u'\n'.join(lines) + u'\n'
 
 
-def build(path, defaults_path, out):
-    parser = read_config(path)
-    defaults = read_config(defaults_path)
+def translate(data, defaults, readable=False):
+    """What Klipper gets for the content of a 00_user_config.cfg. readable: Klipper reads that content itself."""
+    parser = parse_config(data)
     schema = Schema(defaults)
     check_values(parser, schema)
     check_sections(parser)
     ours = [s for s in parser.sections() if s.lower().startswith('k2')]
 
-    if ours and out is None:
-        raise Rejected('k2_settings', 'Klipper cannot read [%s] itself' % ours[0])
-    if out is None:
-        if read_bytes(path).startswith(codecs.BOM_UTF8):
+    if readable:
+        if ours:
+            raise Rejected('k2_settings', 'Klipper cannot read [%s] itself' % ours[0])
+        if data.startswith(codecs.BOM_UTF8):
             raise Rejected('encoding', 'Klipper cannot read a file that starts with a byte order mark')
-        return
-
+        return data
     if not ours:
         # As it is, minus the byte order mark some Windows editors write: Klipper trips over it.
-        content = read_bytes(path)
+        return data[len(codecs.BOM_UTF8):] if data.startswith(codecs.BOM_UTF8) else data
 
-        if content.startswith(codecs.BOM_UTF8):
-            content = content[len(codecs.BOM_UTF8):]
-    else:
-        generated = variables(parser, defaults, simple_settings(parser, ours, schema), schema)
+    generated = variables(parser, defaults, simple_settings(parser, ours, schema), schema)
 
-        for section in ours:
-            parser.remove_section(section)
-        if not parser.has_section(USER_CONFIG):
-            parser.add_section(USER_CONFIG)
-        for option in sorted(generated):
-            parser.set(USER_CONFIG, option, generated[option])
-        content = render(parser).encode('utf-8')
+    for section in ours:
+        parser.remove_section(section)
+    if not parser.has_section(USER_CONFIG):
+        parser.add_section(USER_CONFIG)
+    for option in sorted(generated):
+        parser.set(USER_CONFIG, option, generated[option])
+    return render(parser).encode('utf-8')
 
-    with io.open(out, 'wb') as target:
-        target.write(content)
+
+def build(path, defaults_path, out):
+    content = translate(read_bytes(path), read_config(defaults_path), readable=out is None)
+
+    if out is not None:
+        with io.open(out, 'wb') as target:
+            target.write(content)
+
+
+# Changing single settings (K2_SET, K2_SAVE). A change is {'name': setting, 'section': 'k2_settings PLA on X', 'value': text}.
+
+def section_name(material, profile, plate):
+    return 'k2_settings %s%s%s' % (material or 'default', ' with profile %s' % profile if profile else '',
+                                   ' on %s' % plate if plate else '')
+
+
+def parse_value(name, text, schema):
+    """The value of a setting as Python has it. Same rules as for the file, plus those for the screws."""
+    text = text.strip()
+
+    if name in schema.choices:
+        text = text.strip('\'"').lower()
+        if text not in schema.choices[name]:
+            raise Rejected(name, '%s is %s, not %s' % (name, ' or '.join(schema.choices[name]), text))
+        return text
+    if name in schema.per_material:
+        if not NUMBER.match(text):
+            raise Rejected(name, '%s: "%s" is not a number (use a dot, e.g. 0.05)' % (name, text))
+        return float(text) if '.' in text else int(text)
+    if name not in schema.names:
+        raise Rejected(name, '%s: unknown setting (there are: %s)' % (name, ', '.join(schema.names)))
+
+    def number(x, low=None):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and abs(x) < 1e6 and (low is None or x > low)
+
+    try:
+        value = ast.literal_eval(text)
+    except Exception:
+        value = None
+    good = {
+        'screw_positions': isinstance(value, dict) and all(
+            isinstance(k, str) and isinstance(v, (list, tuple)) and len(v) == 2 and all(number(x) for x in v)
+            for k, v in value.items()),
+        'screw_pitch': number(value, 0) or (isinstance(value, (list, dict)) and len(value) > 0 and all(
+            number(x, 0) for x in (value.values() if isinstance(value, dict) else value))),
+        'screw_loosen_raises': number(value) and value in (0, 1),
+        'screw_tolerance': number(value, 0),
+    }
+    if not good.get(name):
+        raise Rejected(name, '%s: %s is not a valid value (docs/configuration.md)' % (name, text))
+    return value
+
+
+def check_change(change, schema):
+    """(material, profile, plate) of a change that can be entered, else Rejected."""
+    slot = heading(change['section'])
+    parse_value(change['name'], change['value'], schema)
+
+    if slot != (None, None, None) and change['name'] not in schema.per_material:
+        raise Rejected(change['name'], '%s is one value for all prints, leave MATERIAL, PROFILE and PLATE out' % change['name'])
+    return slot
+
+
+def values_of(content, defaults):
+    """{setting: value} as the macros see it, for content that Klipper reads."""
+    parser = parse_config(content)
+    result = {}
+
+    for option in defaults.options(USER_CONFIG):
+        if option.startswith('variable_'):
+            source = parser if parser.has_option(USER_CONFIG, option) else defaults
+            result[option[len('variable_'):]] = ast.literal_eval(source.get(USER_CONFIG, option))
+    return result
+
+
+def lookup(value, slot):
+    """The number a print with this material, profile and plate gets, in the order of _K2_RESOLVE."""
+    material, profile, plate = slot
+    top = value if isinstance(value, dict) else {'default': value}
+    layers = [top.get('default', 0)]
+
+    for m in reversed(family(material)) if material else []:
+        if m in top:
+            layers.append(top[m])
+            entry = top[m] if isinstance(top[m], dict) else {}
+            layers += [v for k, v in entry.items() if profile and isinstance(v, dict) and profile_key(k) == profile]
+
+    found = 0
+    for layer in layers:
+        layer = layer if isinstance(layer, dict) else {'default': layer}
+        for key in ['default'] + ([plate] if plate else []):
+            found = layer.get(key, found)
+    return found
+
+
+def put(value, slot, number):
+    """A USER_CONFIG value with one slot changed, everything else as the user wrote it."""
+    material, profile, plate = slot
+    value = copy.deepcopy(value)
+
+    if slot == (None, None, None) and not isinstance(value, dict):
+        return number
+    value = value if isinstance(value, dict) else {'default': value}
+    key = material or 'default'
+
+    if profile is None and plate is None and not isinstance(value.get(key), dict):
+        value[key] = number
+        return value
+    if not isinstance(value.get(key), dict):
+        value[key] = {'default': value[key]} if key in value else {}
+    entry = value[key]
+
+    if profile is not None:
+        names = [k for k, v in entry.items() if isinstance(v, dict) and profile_key(k) == profile]
+        entry = entry.setdefault(names[0] if names else profile, {})
+    entry[plate or 'default'] = number
+    return value
+
+
+def blocks(lines):
+    """[(section, line of its heading, {option: (first line, line after its last)})], as far as headings and options start
+    in the first column. Anything else is not found, and changed() then refuses the file instead of guessing."""
+    result, option = [], None
+
+    for i, line in enumerate(lines):
+        code = line.split('#', 1)[0].rstrip()
+        head = re.match(r'\[(.+)\]', code)
+        name = re.match(r'([^\s:=;\[][^:=]*?)\s*[:=]', code)
+
+        if head:
+            result.append((head.group(1), i, {}))
+            option = None
+        elif name and result:
+            option = name.group(1).lower()
+            result[-1][2][option] = (i, i + 1)
+        elif code and code[0].isspace() and option:
+            result[-1][2][option] = (result[-1][2][option][0], i + 1)
+    return result
+
+
+def enter(lines, change, defaults, schema, readable):
+    """The lines of a 00_user_config.cfg with one change entered, in the notation the file already uses for it."""
+    name, slot = change['name'], check_change(change, schema)
+    value = parse_value(name, change['value'], schema)
+    found = blocks(lines)
+    simple = [b for b in found if b[0].lower().startswith('k2')]
+    advanced = [b for b in found if b[0] == USER_CONFIG]
+    option = 'variable_' + name
+    same = [b for b in simple if heading(b[0]) == slot]
+
+    for _, _, options in same:
+        if name in options:
+            i = options[name][0]
+            parts = re.match(r'([^:=]+[:=][ \t]*)([^#;]*?)([ \t]*(?:[#;].*)?)$', lines[i])
+            return lines[:i] + [parts.group(1) + change['value'].strip() + parts.group(3)] + lines[i + 1:]
+
+    holder = [b for b in advanced if option in b[2]]
+
+    if holder or readable or name not in schema.simple or (not simple and any(
+            o.startswith('variable_') for b in advanced for o in b[2])):
+        comments = []
+
+        if holder:
+            first, last = holder[-1][2][option]
+            parser = parse_config('\n'.join(lines).encode('utf-8', 'surrogateescape'))
+            if name in schema.per_material:
+                value = put(ast.literal_eval(parser.get(USER_CONFIG, option)), slot, value)
+            comments = ['#' + line.split('#', 1)[1] for line in lines[first:last] if '#' in line]
+        elif name in schema.per_material:
+            # A setting written as variable_ replaces the default completely, so the shipped values go with it.
+            value = as_map({slot: value}, slots_of(ast.literal_eval(defaults.get(USER_CONFIG, option))))
+
+        text = ('%s: %s' % (option, pretty(value))).replace('\n', '\n    ').split('\n')
+        if holder:
+            return lines[:first] + comments + text + lines[last:]
+        if advanced:
+            return lines[:advanced[-1][1] + 1] + text + lines[advanced[-1][1] + 1:]
+        return lines + [''] + ['[%s]' % USER_CONFIG] + text
+
+    def end(block):
+        return max([block[1] + 1] + [last for first, last in block[2].values()])
+
+    text = '%s: %s' % (name, change['value'].strip())
+    if same:
+        return lines[:end(same[-1])] + [text] + lines[end(same[-1]):]
+    new = ['', '[%s]' % change['section'], text]
+    at = end(simple[-1]) if simple else len(lines)
+    return lines[:at] + new + lines[at:]
+
+
+def changed(data, changes, defaults, readable=False):
+    """The content of a 00_user_config.cfg with the changes entered, comments kept. Checked: only these settings differ
+    and each has its new value, else Rejected."""
+    schema = Schema(defaults)
+    before = translate(data, defaults, readable)
+    bom = data.startswith(codecs.BOM_UTF8)
+    text = data[len(codecs.BOM_UTF8) if bom else 0:].decode('utf-8', 'surrogateescape')
+    eol = '\r\n' if '\r\n' in text else '\n'
+    lines = text.replace('\r\n', '\n').rstrip('\n').split('\n') if text.strip() else []
+
+    for change in changes:
+        lines = enter(lines, change, defaults, schema, readable)
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    new = (codecs.BOM_UTF8 if bom else b'') + (eol.join(lines) + eol).encode('utf-8', 'surrogateescape')
+    after = translate(new, defaults, readable)
+
+    def rest(content):
+        parser = parse_config(content)
+        names = ['variable_' + c['name'] for c in changes]
+        items = [(s, o, parser.get(s, o)) for s in parser.sections() for o in parser.options(s)
+                 if not (s == USER_CONFIG and o in names)]
+        return sorted((s, o, repr(ast.literal_eval(v)) if o.startswith('variable_') else v) for s, o, v in items)
+
+    now = values_of(after, defaults)
+    last = dict(((c['name'], heading(c['section'])), parse_value(c['name'], c['value'], schema)) for c in changes)
+    wrong = [name for (name, slot), value in last.items()
+             if (lookup(now[name], slot) if name in schema.per_material else now[name]) != value]
+
+    if wrong or rest(before) != rest(after):
+        raise Rejected(wrong[0] if wrong else 'layout', 'could not change this file safely, please edit it by hand')
+    return new
+
+
+def replace_file(path, content, backup=None):
+    """In one step. backup: where the old content goes first."""
+    if backup and os.path.isfile(path):
+        replace_file(backup, read_bytes(path))
+    with io.open(path + '.new', 'wb') as f:
+        f.write(content)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(path + '.new', path)
+
+
+def carry(data, changes, defaults):
+    """(content of the stick's file with the changes that K2_SAVE could not write, [what was left out]). 'before' is the
+    value at that time: another one now means that the user changed it on the stick meanwhile, and the stick counts."""
+    schema = Schema(defaults)
+    now = values_of(translate(data, defaults), defaults)
+    wanted, left = [], []
+
+    for c in changes:
+        slot, value = check_change(c, schema), parse_value(c['name'], c['value'], schema)
+        current = lookup(now[c['name']], slot) if c['name'] in schema.per_material else now[c['name']]
+        if current == value:
+            continue
+        if current == c['before']:
+            wanted.append(c)
+        else:
+            left.append('[%s] %s' % (c['section'], c['name']))
+    return (changed(data, wanted, defaults) if wanted else data), left
 
 
 if __name__ == '__main__':
     try:
-        build(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
+        if sys.argv[1] == '--carry':
+            path, old = sys.argv[2], read_bytes(sys.argv[2])
+            new, left = carry(old, json.loads(read_bytes(sys.argv[4]).decode('utf-8')), read_config(sys.argv[3]))
+            if new != old:
+                replace_file(path, new, os.path.splitext(path)[0] + '.bak')
+            if left:
+                print('Kept the value on the stick, it was changed there after K2_SAVE: %s' % ', '.join(left))
+        else:
+            build(sys.argv[1], sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
     except Rejected as e:
         where, why = e.where, e.why
     except configparser.Error as e:
