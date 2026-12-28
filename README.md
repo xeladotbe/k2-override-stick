@@ -21,6 +21,15 @@ factory reset. Pull the stick and the printer behaves like stock again.
 - **Tuned for your bed:** `K2_HEAT_SOAK_CALIBRATE` measures how your bed behaves when it heats
   up, sets the mesh checks from that and can shorten the soak.
 
+**Experimental, off by default:**
+
+- **[Dynamic bed mesh](docs/dynamic-bed-mesh.md):** print without the heat soak.
+  A Klipper module moves the mesh along while the bed warms up. It needs one
+  calibration of about 30 minutes first.
+- **Faster start:** `macro_cache: on` keeps the compiled macros on the printer,
+  so Klipper doesn't compile them at every start. On our K2 Plus it was ready
+  about 20 seconds sooner (see [Settings](docs/configuration.md#settings)).
+
 > **Status: beta.** Developed and tested on a **K2 Plus** with firmware
 > **V1.1.6.4**, **V1.1.7.0** and **V1.1.8.0**. Users report it working on the
 > **K2 Pro** with **V1.1.6.4** and **V1.1.8.3**. The K2 and other firmware
