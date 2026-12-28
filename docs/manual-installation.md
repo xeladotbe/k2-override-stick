@@ -13,8 +13,9 @@ feedback is welcome.
 2. **Upload the files.** In Fluidd/Mainsail open the configuration files, create
    a folder `custom` and upload into it every `.cfg` file from the
    `k2-overrides` folder. The `scripts` and `modules`
-   folders aren't needed (for the experimental dynamic bed mesh see
-   [below](#dynamic-bed-mesh-by-hand)). To change
+   folders aren't needed (for the experimental modules see
+   [dynamic bed mesh](#dynamic-bed-mesh-by-hand) and
+   [macro cache](#macro-cache-by-hand) below). To change
    settings, also upload `00_user_config.advanced.example` and rename it to
    `00_user_config.cfg`; it explains every setting. Without it, the defaults
    apply. The simple notation (`[k2_settings ...]` headings) doesn't work here:
@@ -91,3 +92,30 @@ bootstrap takes over and overwrites the files in `custom/` with the stick's.
 
 The experimental dynamic bed mesh needs a Klipper module, which can only be copied over
 SSH: see [Dynamic bed mesh without a stick](dynamic-bed-mesh.md#without-a-stick).
+
+## Macro cache by hand
+
+The experimental macro cache makes Klipper start faster: it keeps the compiled macros of
+this project on the printer. It needs a Klipper module too, so SSH is required:
+
+1. In the unpacked `k2-overrides` folder on your computer, copy both files to the printer:
+
+   ```
+   scp -O modules/k2_macro_cache.py modules/k2_macro_cache.cfg root@<printer-ip>:/usr/share/klipper/klippy/extras/
+   ```
+
+2. Run `FIRMWARE_RESTART`. `k2_overrides.cfg` finds the module by itself. The setting
+   `macro_cache` is only for the stick installation, here the copied files decide.
+
+The first start still compiles everything and saves it, the next one is faster.
+`klippy.log` then has a line `k2_macro_cache: ... macros from the cache`.
+
+**New version:** copy both files again, then switch the printer off and on: Klipper keeps
+the loaded module across a `FIRMWARE_RESTART`.
+
+**After a firmware update** the module may be gone. Klipper then starts as slowly as
+without it, copy the files again.
+
+**Switching it off:** delete `k2_macro_cache.cfg` from that folder on the printer, then
+`FIRMWARE_RESTART`. When uninstalling, also delete `k2_macro_cache.py` there and
+`/mnt/UDISK/.k2-overrides/macro_cache.bin`.

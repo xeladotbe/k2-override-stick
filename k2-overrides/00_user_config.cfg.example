@@ -81,6 +81,8 @@
 ##   soak_stable_mm_per_min      end the soak once the bed rises this slowly,
 ##                               needs soak_minutes above 7, 0 = off
 ##   tune_profile                off, good or best (only under "default")
+##   macro_cache                 on = Klipper starts faster (experimental, only
+##                               under "default")
 ##
 ## With a K2_HEAT_SOAK_CALIBRATE result for the print's bed temperature, tune_profile good or
 ## best replaces mesh_check_tolerance, mesh_stable_tolerance (both unless you

@@ -61,7 +61,7 @@ z_offset: 0.03
   `soak_minutes: 8` there, ABS gets 8 too, unless you give ABS its own heading.
 - **Material** is your slicer's filament type, upper or lower case. **Plate
   names** are written exactly as the slicer shows them, case included.
-- **Values** are plain numbers with a dot. `tune_profile` is `off`, `good` or
+- **Values** are plain numbers with a dot. `macro_cache` is `off` or `on`, `tune_profile` is `off`, `good` or
   `best` and only possible under `[k2_settings default]`.
 - **Bed screw settings** (`screw_*`) have no heading. Add them to the same file in
   the advanced notation, see
@@ -96,6 +96,7 @@ its variants, e.g. ABS-GF.
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |
 | `mesh_drift_correction` | `0.5` | Part of that movement added to the print's Z-offset, `0` = off. |
 | `tune_profile` | `'good'` | `off`, `good` or `best`: [use the `K2_HEAT_SOAK_CALIBRATE` results](tuning.md#using-the-results). One value for all prints. |
+| `macro_cache` | `off` | `on` = Klipper starts faster (experimental): the bootstrap installs a small Klipper module that keeps the compiled macros of this project on the printer instead of compiling them at every start. The first start after an update is as slow as before. One value for all prints, only in the file on the stick ([manual installation](manual-installation.md#macro-cache-by-hand)). |
 
 The `screw_*` settings of `K2_SCREWS_TILT` are listed under
 [Leveling the bed screws](tuning.md#leveling-the-bed-screws).
@@ -196,7 +197,7 @@ settings under the name of its filament profile in the slicer:
 - The plate starts after the last ` on ` of a heading. A profile named e.g.
   `Glow on Dark` therefore needs a plate (`... with profile Glow on Dark on High
   Temp Plate`) or the [advanced notation](#advanced-notation).
-- Every setting except `tune_profile` works per profile.
+- Every setting except `tune_profile` and `macro_cache` works per profile.
 - A filament without settings of its own uses its material's, and so does a
   print without `FILAMENT_PROFILE=`.
 
@@ -289,7 +290,7 @@ Rules:
   `'default'`, or unlisted plates get `0`. A filament profile's unlisted plate
   uses the profile's `'default'`, otherwise the material's value for that plate.
 - Numbers use a dot, text goes in quotes (`'best'`, not `{'best'}`).
-  `tune_profile` and the `screw_*` settings are not per material.
+  `tune_profile`, `macro_cache` and the `screw_*` settings are not per material.
 - The bootstrap doesn't apply a file with a syntax or type mistake. A
   [manual installation](manual-installation.md) has no such check.
 

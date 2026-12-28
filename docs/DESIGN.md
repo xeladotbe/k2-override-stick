@@ -782,7 +782,7 @@ mesh was right within the accuracy of the probe, although the shape said "warm f
 One check with little movement. The 47 % above is the other case, a prediction over
 hours from a cold bed.
 
-**Installing the module** (ADR-056). `bootstrap.sh` copies `modules/dynamic_bed_mesh.py`
+**Installing the module** (ADR-056; `k2_macro_cache` goes the same way, see "Macro cache"). `bootstrap.sh` copies `modules/dynamic_bed_mesh.py`
 and `.cfg` into Klipper's `extras` folder, only while `dynamic_bed_mesh: 1` stands
 somewhere in the user's settings; nobody else gets extra Python code in Klipper. Klipper
 refuses to start at a section whose module is missing, and `/usr/share` belongs to the
@@ -795,6 +795,24 @@ import numpy. If Klipper doesn't start after the first installation, the section
 taken out again; if that helps, this version is remembered in `module_failed` and not
 tried again. Klipper keeps a loaded module across `FIRMWARE_RESTART`, so an update asks
 for a power cycle. Switched off again, only the section goes.
+
+**Macro cache** (`modules/k2_macro_cache.py`, only with `macro_cache: on`). Klipper compiles
+every macro with Jinja2 at each start. Measured on 2026-12-28 from the logs of 56 starts:
+loading the config took 3 s without our macros and 22-25 s with them, in step with the
+compile time of the macros on a PC (the printer is about 35 times slower). The module
+replaces `compile` on Klipper's one Jinja environment and returns the code object from
+`/mnt/UDISK/.k2-overrides/macro_cache.bin`, found by the SHA-256 of the macro's text, so
+a changed macro never gets old code. Its section is the first include in
+`k2_overrides.cfg`: Creality's macros are loaded before it and are never touched. At
+`klippy:ready` compiling is handed back and the file is written if anything changed, by a
+thread. The file names what it was made with: Python, the environment's settings and the SHA-256
+of every file of Jinja2, of Klipper's `gcode_macro.py` and of the files the environment's
+classes, filters, tests and globals come from (Jinja2 runs filters on constants while compiling). A checksum
+finds accidental damage before `marshal` sees it (it could crash Python), it is no
+protection against a file made on purpose. If another module replaced `compile` before
+ours, the cache stays off; one that did so after ours keeps its own. Whatever is wrong with it, the macros are compiled as usual. Jinja's own
+`bytecode_cache` doesn't help: it only works with template loaders, Klipper uses
+`from_string`. klippy.log says how many macros came from the cache and the seconds.
 
 **`DYNAMIC_BED_MESH REPORT=1`** (ADR-056, called by `K2_REPORT`) writes
 `dynamic_bed_mesh_report.json`: model, firmware, version, calibration with its raw

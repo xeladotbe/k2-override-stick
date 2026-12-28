@@ -398,14 +398,14 @@ if [ -f "$STICK_ROOT/$USER_CFG" ]; then
     fi
 fi
 
-# The dynamic_bed_mesh module (docs/DESIGN.md: "Installing the module"): installed only while the user's settings switch
-# it on somewhere, removed otherwise. Its section lies next to it, k2_overrides.cfg includes it with a wildcard. A problem
-# here never ends the run: without the module prints soak as usual.
-module_wanted() {
-    awk '
+# Our Klipper modules (docs/DESIGN.md: "Installing the module"): each installed only while the user's settings switch it
+# on somewhere, removed otherwise. Its section lies next to it, k2_overrides.cfg includes it with a wildcard. A problem
+# here never ends the run: without dynamic_bed_mesh prints soak as usual, without k2_macro_cache Klipper starts slower.
+module_wanted() {  # <setting> <regex of the value that switches it on>
+    awk -v name="$1" -v value="$2" '
         /^[^[:space:]#;]/ { on = 0 }
-        /^variable_dynamic_bed_mesh[[:space:]]*[:=]/ { on = 1 }
-        on && /[:=][[:space:]]*1(\.0*)?([^0-9.]|$)/ { hit = 1 }
+        $0 ~ ("^variable_" name "[[:space:]]*[:=]") { on = 1 }
+        on && $0 ~ ("[:=][[:space:]]*" value) { hit = 1 }
         END { exit hit ? 0 : 1 }
     ' "$CUSTOM_DIR/$USER_CFG" 2>/dev/null
 }
@@ -417,49 +417,67 @@ module_note() {
 
 put_file() {
     cp "$1" "$2.tmp" && mv "$2.tmp" "$2" && return 0
-    rm -f "$2.tmp"
+    rm -f "${2:?}.tmp"
     return 1
 }
 
-MODULE_SRC="$STICK_ROOT/modules/dynamic_bed_mesh"
-MODULE_DST="$EXTRAS_DIR/dynamic_bed_mesh"
-MODULE_FAILED="$CACHE_DIR/module_failed"
-MODULE_NEW=0
-MODULE_UPDATED=0
+# The version Klipper did not start with, one file per module.
+module_failed_file() {
+    case "$1" in
+        dynamic_bed_mesh) echo "$CACHE_DIR/module_failed" ;;
+        *) echo "$CACHE_DIR/module_failed_$1" ;;
+    esac
+}
 
-if module_wanted && [ -f "$MODULE_SRC.py" ] && [ -f "$MODULE_SRC.cfg" ]; then
-    if [ ! -d "$EXTRAS_DIR" ]; then
-        module_note "WARNING: dynamic_bed_mesh not installed, there is no $EXTRAS_DIR"
-    elif cmp -s "$MODULE_SRC.py" "$MODULE_FAILED"; then
-        module_note "WARNING: dynamic_bed_mesh not installed, Klipper did not start with this version before"
-    elif ! cmp -s "$MODULE_SRC.py" "$MODULE_DST.py" || ! cmp -s "$MODULE_SRC.cfg" "$MODULE_DST.cfg"; then
-        if ! "$KLIPPER_PYTHON" -I -c 'import sys, numpy; compile(open(sys.argv[1]).read(), sys.argv[1], "exec")' "$MODULE_SRC.py" 2>/dev/null; then
-            module_note "WARNING: dynamic_bed_mesh not installed, Klipper's Python can't run it"
-        else
+MODULES_NEW=""
+MODULES_UPDATED=""
+
+install_module() {  # <module> <what it imports> <setting> <regex as in module_wanted>
+    MODULE_SRC="$STICK_ROOT/modules/$1"
+    MODULE_DST="$EXTRAS_DIR/$1"
+
+    if module_wanted "$3" "$4" && [ -f "$MODULE_SRC.py" ] && [ -f "$MODULE_SRC.cfg" ]; then
+        if [ ! -d "$EXTRAS_DIR" ]; then
+            module_note "WARNING: $1 not installed, there is no $EXTRAS_DIR"
+        elif cmp -s "$MODULE_SRC.py" "$(module_failed_file "$1")"; then
+            module_note "WARNING: $1 not installed, Klipper did not start with this version before"
+        elif ! cmp -s "$MODULE_SRC.py" "$MODULE_DST.py" || ! cmp -s "$MODULE_SRC.cfg" "$MODULE_DST.cfg"; then
+            if ! "$KLIPPER_PYTHON" -I -c "import sys, $2; compile(open(sys.argv[1]).read(), sys.argv[1], 'exec')" "$MODULE_SRC.py" 2>/dev/null; then
+                module_note "WARNING: $1 not installed, Klipper's Python can't run it"
+                return 0
+            fi
+
             # A new section needs the restart below. A newer module alone doesn't: Klipper keeps the loaded one until power off.
             SECTION_CHANGED=1
             if cmp -s "$MODULE_SRC.cfg" "$MODULE_DST.cfg"; then SECTION_CHANGED=0; fi
+            MODULE_KIND=""
             if [ ! -f "$MODULE_DST.cfg" ]; then
-                MODULE_NEW=1
+                MODULE_KIND="new"
             elif ! cmp -s "$MODULE_SRC.py" "$MODULE_DST.py"; then
-                MODULE_UPDATED=1
+                MODULE_KIND="updated"
             fi
+
             if put_file "$MODULE_SRC.py" "$MODULE_DST.py" && put_file "$MODULE_SRC.cfg" "$MODULE_DST.cfg"; then
                 if [ "$SECTION_CHANGED" = "1" ]; then CHANGED=1; fi
-                logger -t k2-overrides "Installed the dynamic_bed_mesh module"
+                case "$MODULE_KIND" in
+                    new) MODULES_NEW="$MODULES_NEW $1" ;;
+                    updated) MODULES_UPDATED="$MODULES_UPDATED $1" ;;
+                esac
+                logger -t k2-overrides "Installed the $1 module"
             else
-                MODULE_NEW=0
-                MODULE_UPDATED=0
-                module_note "WARNING: could not copy the dynamic_bed_mesh module to $EXTRAS_DIR"
+                module_note "WARNING: could not copy the $1 module to $EXTRAS_DIR"
             fi
         fi
+    elif [ -f "$MODULE_DST.cfg" ]; then
+        # The module stays: Klipper may restart into a printer.cfg that names it. Without its section it is never loaded.
+        rm -f "${MODULE_DST:?}.cfg"
+        CHANGED=1
+        logger -t k2-overrides "$1 is off in the settings, removed its section"
     fi
-elif [ -f "$MODULE_DST.cfg" ]; then
-    # The module stays: Klipper may restart into a printer.cfg that names it. Without its section it is never loaded.
-    rm -f "$MODULE_DST.cfg"
-    CHANGED=1
-    logger -t k2-overrides "dynamic_bed_mesh is off in the settings, removed its section"
-fi
+}
+
+install_module dynamic_bed_mesh numpy dynamic_bed_mesh '1([.]0*)?([^0-9.]|$)'
+install_module k2_macro_cache jinja2 macro_cache "[\"']on[\"']"
 
 # A .cfg that an earlier bootstrap installed but that is no longer one of ours
 # (gone from the stick, renamed, retired, or now ignored) would otherwise stay
@@ -547,17 +565,18 @@ if [ "$CHANGED" = "1" ]; then
     sleep 3
     READY=0
     wait_klippy_ready || READY=1
-    # The module was installed just now: take its section out again, that alone decides whether it was the reason.
-    if [ "$READY" = "1" ] && [ "$MODULE_NEW" = "1" ]; then
-        rm -f "$MODULE_DST.cfg"
+    # Modules installed just now: take their sections out again one by one, that decides which one was the reason.
+    for name in $MODULES_NEW; do
+        [ "$READY" = "1" ] || break
+        rm -f "${EXTRAS_DIR:?}/${name:?}.cfg"
         restart_klipper
         sleep 3
         if wait_klippy_ready; then
             READY=0
-            cp "$MODULE_SRC.py" "$MODULE_FAILED"
-            module_note "WARNING: Klipper did not start with the dynamic_bed_mesh module, removed it again (klippy.log says why)"
+            cp "$STICK_ROOT/modules/$name.py" "$(module_failed_file "$name")"
+            module_note "WARNING: Klipper did not start with the $name module, removed it again (klippy.log says why)"
         fi
-    fi
+    done
     if [ "$READY" = "1" ]; then
         msg=$(http_get "/printer/info" | grep -o '"state_message": *"[^"]*"' | head -1)
         logger -t k2-overrides "WARNING: Klipper not ready after restart: ${msg:-no answer}"
@@ -574,7 +593,7 @@ gcode_call "_K2_USER_CONFIG_CHECK${REJECTED:+ REJECTED='$REJECTED'}"
 if [ -n "$VARS_RESTORED" ]; then
     gcode_call "_K2_DATA_RESTORED FROM=$VARS_RESTORED"
 fi
-if [ "$MODULE_UPDATED" = "1" ]; then
-    gcode_call "_K2_MODULE_UPDATED"
-fi
+for name in $MODULES_UPDATED; do
+    gcode_call "_K2_MODULE_UPDATED NAME=$name"
+done
 logger -t k2-overrides "Overrides active"

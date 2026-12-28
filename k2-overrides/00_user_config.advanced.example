@@ -222,6 +222,12 @@
 #
 # variable_tune_profile: 'best'
 #
+# === macro_cache ===
+#   'on' or 'off'. One value for all prints. 'on': a small Klipper module keeps
+#   our macros compiled on the printer, so Klipper starts faster (experimental).
+#
+# variable_macro_cache: 'on'
+#
 # ---------------------------------------------------------------------------
 # Bed screws, for K2_SCREWS_TILT (docs/tuning.md, "Leveling the bed screws"). These
 # are not per material or plate.
