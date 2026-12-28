@@ -136,7 +136,7 @@ instead of probing the whole bed.
 - **Age:** after `mesh_max_uses` prints it is measured again, since the check only
   probes a few points.
 - **Clearing:** do it after a nozzle change, a Z calibration or when a plate looks
-  different, with [`K2_CLEAR_MESH_CACHE`](commands.md#console-commands).
+  different, with [`K2_CLEAR_MESH_CACHE`](commands.md#settings-and-mesh-cache).
 - **Manual calibration** (`G29`, or from the display) always measures fresh, is
   not cached and doesn't replace the cache.
 

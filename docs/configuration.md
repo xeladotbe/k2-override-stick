@@ -5,11 +5,17 @@ what you want to change, everything else keeps the value from `00_defaults.cfg`.
 The bootstrap creates the file if it is missing, and a new version never
 overwrites it.
 
-On this page: [simple notation](#simple-notation) ·
-[all settings](#settings) · [applying changes](#changing-settings-later) ·
-[per print](#per-print-overrides) · [per filament](#per-filament-settings) ·
-[advanced notation](#advanced-notation) ·
-[other Klipper settings](#other-klipper-settings)
+**Which part do I need?** With the stick, the first two or three are usually enough.
+
+| I want to | Read |
+|---|---|
+| change a setting for everything, a material or a plate | [Simple notation](#simple-notation) |
+| know which settings there are | [Settings](#settings) |
+| get a change onto the printer | [Changing settings later](#changing-settings-later) |
+| give one brand of filament its own values | [Per-filament settings](#per-filament-settings) |
+| change something for a single print | [Per-print overrides](#per-print-overrides) |
+| install without the stick, or set the bed screws | [Advanced notation](#advanced-notation) |
+| change one of Creality's Klipper options | [Other Klipper settings](#other-klipper-settings) |
 
 ## Simple notation
 
@@ -61,8 +67,8 @@ z_offset: 0.03
   `soak_minutes: 8` there, ABS gets 8 too, unless you give ABS its own heading.
 - **Material** is your slicer's filament type, upper or lower case. **Plate
   names** are written exactly as the slicer shows them, case included.
-- **Values** are plain numbers with a dot. `macro_cache` is `off` or `on`, `tune_profile` is `off`, `good` or
-  `best` and only possible under `[k2_settings default]`.
+- **Values** are plain numbers with a dot. `macro_cache` is `off` or `on`,
+  `tune_profile` is `off`, `good` or `best`, both only under `[k2_settings default]`.
 - **Bed screw settings** (`screw_*`) have no heading. Add them to the same file in
   the advanced notation, see
   [Leveling the bed screws](tuning.md#leveling-the-bed-screws).
@@ -131,11 +137,15 @@ one, so the bootstrap ignores it.
 ## Per-print overrides
 
 A `K2_` parameter on the `START_PRINT` line changes a setting for one print, e.g.
-in the filament's or process's start G-code:
+10 minutes of soak and a Z-offset of 0.02. Add it to the end of the `START_PRINT`
+line you already have in the slicer's machine start G-code:
 
 ```
-START_PRINT ... MATERIAL=PETG BED_TYPE="High Temp Plate" K2_SOAK_MINUTES=10 K2_Z_OFFSET=0.02
+K2_SOAK_MINUTES=10 K2_Z_OFFSET=0.02
 ```
+
+It has to be on that same line, not on one of its own. It stays there for every print
+until you remove it again.
 
 The name is `K2_` + the setting in upper case, optionally followed by a material,
 a [filament profile](#per-filament-settings) and a plate (upper case, spaces and
@@ -168,11 +178,11 @@ brand or variant needs its own (calibrate its flow ratio first), give it
 settings under the name of its filament profile in the slicer:
 
 1. Add `FILAMENT_PROFILE=` to the `START_PRINT` line of the
-   [slicer setup](quick-start.md#3-set-up-the-slicer). Creality Print fills in
-   the filament profile's name:
+   [slicer setup](quick-start.md#3-set-up-the-slicer), after `BED_TYPE="..."`.
+   Creality Print fills in the filament profile's name:
 
    ```
-   START_PRINT ... MATERIAL={filament_type[initial_tool]} BED_TYPE="{curr_bed_type}" FILAMENT_PROFILE="{filament_settings_id[initial_tool]}"
+   FILAMENT_PROFILE="{filament_settings_id[initial_tool]}"
    ```
 
 2. Start a print with that filament. The console's `Plan:` line shows the

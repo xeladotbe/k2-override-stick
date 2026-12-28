@@ -15,6 +15,18 @@ From the download to the first print. No stick or SSH? See
 - A slicer that lets you edit the machine start G-code (Creality Print,
   OrcaSlicer)
 
+New to these words?
+
+| Word | Meaning |
+|---|---|
+| Klipper | the software that runs the printer; you reach it in the browser through Fluidd or Mainsail |
+| Macro | a named list of commands the printer runs in one go, e.g. `START_PRINT` |
+| Console | the page in Fluidd/Mainsail where the printer writes messages and you can type commands |
+| Z-offset | a small correction of the distance between nozzle and bed in the first layer |
+| Probing | the nozzle touches the bed to measure its height |
+| Bed mesh | a height map from many probed points, so the first layer follows an uneven bed |
+| Heat soak | waiting after the bed is hot, because it keeps changing its shape while it warms through |
+
 ## 1. Prepare the USB stick
 
 1. Download
@@ -39,13 +51,17 @@ booting the printer does this on its own.
 
 ## 3. Set up the slicer
 
-In **Printer settings → Machine G-code → Machine start G-code**, extend the
-`START_PRINT` line with `MATERIAL=` and `BED_TYPE=`:
+In **Printer settings → Machine G-code → Machine start G-code**, find
+the line that starts with `START_PRINT` and replace it with this one (it adds
+`MATERIAL=` and `BED_TYPE=`). Leave all other lines as they are:
 
 ```
 START_PRINT EXTRUDER_TEMP=[nozzle_temperature_initial_layer] BED_TEMP=[bed_temperature_initial_layer_single] MATERIAL={filament_type[initial_tool]} BED_TYPE="{curr_bed_type}"
 ```
 
+The parts in `[ ]` and `{ }` are placeholders that the slicer fills in. They are
+written for Creality Print; if your slicer names them differently, the `Plan:` line
+in [step 5](#5-check-it-with-a-print) shows a wrong or missing material or plate.
 Keep the quotes around `BED_TYPE`, plate names contain spaces. Without this line
 everything still works, only without material- and plate-specific values.
 Settings for a single filament need one more parameter, see

@@ -6,7 +6,7 @@
 ssh root@<printer-ip> "logread | grep k2-overrides"
 ```
 
-**Asking for help:** run [`K2_REPORT`](commands.md#console-commands) with the material, plate and bed
+**Asking for help:** run [`K2_REPORT`](commands.md#status) with the material, plate and bed
 temperature of the print in question, and paste its output in a code block, together with your printer model and
 firmware version.
 
@@ -90,7 +90,7 @@ these docs always lead to the last final version.
   [discussions](https://github.com/xeladotbe/k2-override-stick/discussions). If
   something broke, open an
   [issue](https://github.com/xeladotbe/k2-override-stick/issues) with the output
-  of [`K2_REPORT`](commands.md#console-commands), it names the version you run.
+  of [`K2_REPORT`](commands.md#status), it names the version you run.
 - **Going back:** install the last final version the same way. Did you add a
   setting that only the pre-release has? Remove it from your
   `00_user_config.cfg` first, otherwise the printer doesn't apply the file and
