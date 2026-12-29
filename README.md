@@ -1,4 +1,9 @@
-# K2 Override Stick
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" alt="k2-toolkit" width="300">
+  </picture>
+</h1>
 
 [![Release](https://img.shields.io/github/v/release/xeladotbe/k2-override-stick?display_name=tag)](https://github.com/xeladotbe/k2-override-stick/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
@@ -11,6 +16,9 @@
 Klipper macro tweaks for the **Creality K2 series** (developed on the K2 Plus)
 that live on a USB stick, so they can be set up again after a firmware update or
 factory reset. Pull the stick and the printer behaves like stock again.
+Until v0.8 this project was called K2 Override Stick.
+
+![Overview: Z-offset and heat soak for every material and plate, the mesh cache, small prints, and settings from the console](docs/images/overview.svg)
 
 - **Z-offset per material and build plate**, set in one file on the stick.
 - **Change settings from the console** with `K2_SET` and keep them with `K2_SAVE`,
