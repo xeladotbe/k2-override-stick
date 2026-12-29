@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img src="docs/images/logo-light.svg" alt="k2-toolkit" width="300">
-  </picture>
+  <img src="docs/images/logo.svg" alt="k2-toolkit" width="300">
 </h1>
 
 [![Release](https://img.shields.io/github/v/release/xeladotbe/k2-override-stick?display_name=tag)](https://github.com/xeladotbe/k2-override-stick/releases/latest)

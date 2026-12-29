@@ -65,8 +65,9 @@ def anim(n,tc,o,T=9.5,t0=.3,per=.3):
     end=t0+n*per; f=lambda p:'%.1f,%.1f'%p; pos=[(a,f(p)) for a,p in [(0,pos[1][1])]+pos[1:]+[(T-.5,pos[-1][1]),(T,pos[1][1])]]
     b=f'<g>{an("opacity",[(0,"1"),(T-.9,"1"),(T-.5,"0"),(T,"0")])}{b}<g opacity="0">{an("opacity",[(0,"0"),(end,"0"),(end+.5,"1"),(T,"1")])}{word(tc)}</g></g>'
     return b+f'<g>{an("transform",pos,"animateTransform",chr(32)+"type="+chr(34)+"translate"+chr(34))}{NZ.format(o=o)}</g>'
-for m,tc,o in(('dark','#e8eef5','#0d1117'),('light','#1c2733','#ffffff')):
-    open(OUT+f'logo-{m}.svg','w',encoding='utf-8').write(svg(still(15,tc,o),VB,334)); open(OUT+f'logo-anim-{m}.svg','w',encoding='utf-8').write(svg(anim(15,tc,o),VB,334))
+# One logo for light and dark pages: a page can't tell reliably which one the reader sees.
+TEXT,EDGE='#2f7bff','#0d1117'
+open(OUT+'logo.svg','w',encoding='utf-8').write(svg(still(15,TEXT,EDGE),VB,334)); open(OUT+'logo-anim.svg','w',encoding='utf-8').write(svg(anim(15,TEXT,EDGE),VB,334))
 open(OUT+'icon.svg','w',encoding='utf-8').write(svg(still(8,'','',False,False),'-6 -63 326 326',326))
 # solid letters, same outline and colours as the logo, for 16 to 32 px
 st=''.join(f'<stop offset="{o}" stop-color="{c}"/>' for o,c in((0,'#ff4d17'),(.46,'#ffb52e'),(.46,'#2fe0ee'),(1,'#2457ff')))

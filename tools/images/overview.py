@@ -88,7 +88,7 @@ def typed(txt,yy,a,b,idn):
 v+=typed('K2_SET Z_OFFSET=0.0175 MATERIAL=PETG',y+58,t+.3,t+1.8,'c1')+pop(t+2.05,typed('K2_SAVE',y+92,t+2.2,t+2.6,'c2'),0,0,e+.2)
 fy=212; v+=pop(t+2.9,f'<rect width="{w}" height="108" rx="10" fill="#1b2737" stroke="#2b3a4d"/>'+text(20,26,'00_user_config.cfg',12.5,MUT,600)+text(20,56,'[k2_settings PETG]',14,CY,400,mono=True)+text(20,80,'z_offset: 0.0175',14,FG,400,mono=True)+text(w-20,56,'✓ on the printer',13.5,GR,600,'end')+text(w-20,80,'✓ on the USB stick',13.5,GR,600,'end'),x,fy,e+.2); o.append(show(t,e,v))
 # logo
-t=5*D1; lg=re.sub(r'^<svg[^>]*>|</svg>$','',open(OUT+'logo-dark.svg',encoding='utf-8').read()); k=.76
+t=5*D1; lg=re.sub(r'^<svg[^>]*>|</svg>$','',open(OUT+'logo.svg',encoding='utf-8').read()); k=.76
 o.append(show(t,TOT,f'<g transform="translate({r(W/2-158*k)},58) scale({k})">{lg}</g>'+text(W/2,300,'Klipper add-ons for the Creality K2 series',17,MUT,400,'middle')+text(W/2,325,'Tuned to your K2.',14.5,OR,600,'middle'),.35))
 # progress
 n=5; gw=10; sw=(W-96-gw*(n-1))/n
