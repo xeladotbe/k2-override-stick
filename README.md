@@ -26,8 +26,11 @@ factory reset. Pull the stick and the printer behaves like stock again.
 **Experimental, off by default:**
 
 - **[Dynamic bed mesh](docs/dynamic-bed-mesh.md):** print without the heat soak.
-  A Klipper module moves the mesh along while the bed warms up. It needs one
+  A Klipper module moves the mesh along while the printer warms up. It needs one
   calibration of about 30 minutes first.
+
+  [![A fixed mesh and a dynamic bed mesh during the first layer, while the printer warms up](docs/images/dynamic-bed-mesh.svg)](docs/dynamic-bed-mesh.md)
+
 - **Faster start:** `macro_cache: on` keeps the compiled macros on the printer,
   so Klipper doesn't compile them at every start. On our K2 Plus it was ready
   about 20 seconds sooner (see [Settings](docs/configuration.md#settings)).

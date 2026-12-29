@@ -5,6 +5,8 @@ a print measures a fresh mesh and starts at once. While the bed keeps warming up
 `dynamic_bed_mesh` module moves the mesh along with it. For that it has to measure once
 how your bed moves.
 
+![A fixed mesh and a dynamic bed mesh during the first layer, while the printer warms up](images/dynamic-bed-mesh.svg)
+
 On this page: [set it up](#set-it-up) · [check that it works](#check-that-it-works) ·
 [when it isn't used](#when-it-isnt-used) · [adjust it](#adjust-it) ·
 [switch it off](#switch-it-off) · [feedback](#feedback) ·
@@ -218,9 +220,10 @@ The sensor says 50 °C long before the whole bed is warm. The rest warms up over
 and the bed keeps changing its shape meanwhile. The `dynamic_bed_mesh` module estimates
 how warm the bed is inside and moves each point of a freshly measured mesh accordingly.
 
-A mesh only shows the distance between nozzle and bed. Part of the movement may come
-from the printer's frame warming up, not from the bed. The correction is the same
-either way.
+The whole printer warms up, not just the bed: frame and gantry move too. The probe only
+measures the distance between nozzle and bed, so it can't tell which part moved. The
+module doesn't need to know that, it follows the sum. When these docs say "the bed
+moves", they mean this distance.
 
 **1. How warm is the bed inside?** Two temperatures are followed, every 5 seconds. `T`
 is the bed sensor, `x1` follows it within minutes, `x2` follows `x1` and takes much
