@@ -122,8 +122,12 @@ K2_SAVE
 - **What it applies to:** `MATERIAL`, `PLATE` and `PROFILE` (filament profile) are
   optional and work like the [headings](#simple-notation). `PROFILE` needs `MATERIAL`.
   Without any of them it's the value under `[k2_settings default]`.
-- **From when:** from the next print on. Without `K2_SAVE` the change is gone after the
-  next restart. `K2_STATUS` lists what isn't saved yet.
+- **From when:** from the next print on. Only a Z-offset is used at once if it is meant for
+  the running print (material, plate, profile). It isn't while the print is paused, if the
+  Z-offset comes from the slicer, or if it changes by more than 0.1 mm, which is probably a
+  typo. The console tells you.
+- **How long:** without `K2_SAVE` the change is gone after the next restart. `K2_STATUS`
+  lists what isn't saved yet.
 - **Where it is saved:** in the settings file on the printer, and in the one on the stick
   if it is plugged in. Your comments stay, and the previous version is kept next to it as
   `00_user_config.bak`. If the stick is out, it gets the change when you plug it in again,
@@ -134,8 +138,8 @@ K2_SAVE
 **Keep a Z-offset you set on the display:** adjust it during the print and run `K2_SAVE`,
 during the print or after it (before the next one ends). It is saved only for this material
 on this plate, or for the filament profile on this plate if the profile has its own Z-offset.
-A Z-offset that comes from the slicer (`K2_Z_OFFSET=`, `K2_FILAMENT_Z_OFFSET`) can't be saved
-this way, change it in the slicer.
+If you use both the display and `K2_SET`, the last one counts. A Z-offset that comes from the
+slicer (`K2_Z_OFFSET=`, `K2_FILAMENT_Z_OFFSET`) can't be saved this way, change it in the slicer.
 
 ### In the file
 

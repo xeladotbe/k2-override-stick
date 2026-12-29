@@ -502,6 +502,12 @@ def put(value, slot, number):
     return value
 
 
+def decides(value, slot, print_slot):
+    """Does the entry for slot give a print with print_slot its number, or does a more specific one win?"""
+    mark = object()
+    return lookup(put(value, slot, mark), print_slot) is mark
+
+
 def blocks(lines):
     """[(section, line of its heading, {option: (first line, line after its last)})], as far as headings and options start
     in the first column. Anything else is not found, and changed() then refuses the file instead of guessing."""

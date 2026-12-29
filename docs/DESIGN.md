@@ -837,6 +837,13 @@ translating and changing.
   what our print start applied (plan or `K2_FILAMENT_Z_OFFSET`, plus `mesh_shift`, not below
   `min_z_offset`); `mesh_shift` is taken off, it belongs to that one mesh. `_K2_RESET`
   clears the offset at the end of a print, so `_K2_KEEP_Z_OFFSET` remembers it just before.
+- A Z-offset by `K2_SET` reaches the running print (ADR-063) if its entry is the one that
+  decides for the plan's material, profile and plate: `plan.z_offset` changes, and in phase
+  `printing` `SET_GCODE_OFFSET ... MOVE=1` follows (without `MOVE` it would wait for the next Z
+  move). With the G-code mutex held, so no macro is working with the old plan. Not while
+  paused: `RESUME` restores the G-code state from before the pause, offset included.
+- Display or `K2_SET`, the last one counts. Nothing reports a turn on the display, so
+  `K2_SET` notes the offset it finds. If it is still the same at `K2_SAVE`, the display was first.
 - Files are only touched in one background thread, in the order of the commands: a slow
   stick must not stop Klipper's own thread during a print.
 
