@@ -414,7 +414,7 @@ idle ─────────────── START_PRINT ─────�
    points"), so a settled bed showed +0.017 in 3 of 4 replayed meshes (~+0.008
    Z for nothing). And one probe's `z_compensation` (Creality's correction
    from the pressure curve, 0.015-0.033 otherwise) jumped to 0.045 on
-   2026-12-09: +0.040 reported, +0.020 applied, the user printed at +0.0075;
+   2026-12-09: +0.040 reported, +0.020 applied, I printed at +0.0075;
    the raw values moved +0.015. prtouch_v3's `samples` didn't help (tests
    2026-11-29/30), so these are separate probes, each from Z5 like the
    reference round. Without the
@@ -432,7 +432,7 @@ idle ─────────────── START_PRINT ─────�
    holds it). Applied also to a settled mesh because the bed keeps rising
    slowly (frame and chamber) and the middle is printed ~6 minutes after it
    was probed: 2026-10-07, 21 min soak, +0.0095 during the mesh, first layer
-   better than with 5 min but the middle still slightly rough. Never a second full mesh (user decision 2026-10-07): waiting belongs in
+   better than with 5 min but the middle still slightly rough. Never a second full mesh (my decision 2026-10-07): waiting belongs in
    the soak, and a bed still moving after the soak won't settle in a few
    minutes. A per-point correction by probing time would be exact but needs
    writing mesh points, which no G-code command does. Why: on 2026-10-06 a
@@ -657,7 +657,7 @@ So after each mesh the module predicts how far every point moves from minute 5 t
 of a cold start and compares that with the prediction without the last mesh:
 enough if no point changes by more than 0.03 mm (`SURE`), from the 6th mesh on. Then
 a control: calibrated without the last 2 meshes, those must be predicted from the
-2nd one within 25 % of the movement or 0.012 mm RMS. On the recordings of the user's bed (not
+2nd one within 25 % of the movement or 0.012 mm RMS. On the recordings of my bed (not
 evidence for other beds): 70 °C after 6 meshes (27 min), 50 °C after 6 and 7 (27 and
 31 min), control off by 0.007-0.010 mm RMS. Simulated beds with time constants of 8
 to 90 min passed after 6 meshes, off by at most 0.01 mm at the middle; one moving without a
@@ -716,7 +716,7 @@ One calibration covers every bed target up to the measured one plus
 `target_tolerance` (ADR-037): the model is linear in °C, so a 70 °C run also
 predicts 50 °C. Checked for two cold starts and one warm start after a 50 °C run;
 cooling down from a hotter bed was never measured. Above it the module holds.
-On the user's bed (2026-12-21, not evidence for other beds) the 70 °C calibration
+On my bed (2026-12-21, not evidence for other beds) the 70 °C calibration
 left 0.021-0.031 mm on three 50 °C runs where a 15 min soak left 0.035-0.087;
 scaling the shares down by 10 % was not reliably better, so they stay as measured.
 The run time check (ADR-036) is what catches a bed where this does not hold.
@@ -725,7 +725,7 @@ Run time check (ADR-036): every fresh mesh is compared with the last followed on
 (kept in the state file, so it works across a power off). Only the change of shape
 counts, a shift and a tilt are left out (homing and Z_TILT between prints, Z_TILT
 leaves up to 0.05 mm). Checked when the predicted change is at least 0.01 mm RMS
-over at least 9 shared points; it passes when 50-150 % of it happened (the user's
+over at least 9 shared points; it passes when 50-150 % of it happened (my
 bed, 2026-12-21, 70 °C calibration on 50 °C runs: 67-106 % over all mesh pairs,
 69-103 % with the tilt left out; worst-point ratios scattered 0.4-1.2,
 too much for a check). Two misses in a row move `dynamic_bed_mesh.json` to `.old`, the
@@ -744,7 +744,7 @@ Only meshes taken within the time the calibration measured count (ADR-052,
 `minutes` in the file; 50 for older files). The sign is how close the slow warmth
 x2 is to the fast one x1: it grows with the time the bed is warm and does not
 depend on the temperature; a cooling bed is beyond it too. Longer warmth is only
-extrapolated. On the user's bed (2026-12-24, 50 °C) a cold start against a bed
+extrapolated. On my bed (2026-12-24, 50 °C) a cold start against a bed
 after a 4 h print read 47 %: the first 45 min fit to about 5 µm, but the model
 said 33 µm of dome for the warm bed and 23 µm were measured. A second such
 pair would have thrown away a calibration that is right where the first layer
@@ -764,7 +764,7 @@ longer than the calibration measured, or is cooling (the rule of ADR-052): after
 start the time is right, and a bed 2 C colder than at the calibration was mistaken
 for a warmer one. Only fresh points count, and only if they show enough of the dome (RMS of
 the shape between 29 min and 10 h of heating x root of the number of points at least
-0.07 mm; a full mesh of the user's bed has 0.23): below that, cut-outs of the recorded
+0.07 mm; a full mesh of my bed has 0.23): below that, cut-outs of the recorded
 meshes were sometimes up to 0.03 mm off, above it as good as the full mesh. So a
 small adaptive mesh keeps the time. This `lag` fades with the slow time constants and is kept in the state file
 for a power cut. No use: a fit worse than 0.015 mm RMS (screws turned, another plate),
@@ -853,7 +853,7 @@ meshes, collected meshes, status. Every value is picked by name and the state fi
 left out, since it holds the name of the printed file. Nothing is sent: users attach
 the file themselves. Not during a print, and in a thread.
 
-Tried and dropped: the chamber sensor as input (2026-12-26, recordings of the user's
+Tried and dropped: the chamber sensor as input (2026-12-26, recordings of my
 bed only). Alone or as the slow part it was as good as the model on the warm start of
 2026-12-20 (0.010 mm RMS each, 70 °C calibration), but worse on three meshes after hours
 of heating (shape only: 0.018-0.030 alone, 0.010-0.021 as the slow part, the model
@@ -1178,7 +1178,7 @@ number is a plate and a dict a profile with its own plates and `'default'`.
 That keeps every existing file valid and needs no new top level. Profiles never
 stand alone, so `FILAMENT_PROFILE=` without `MATERIAL=` is reported and
 ignored, and a profile under `'default'` is rejected. The profile beats the
-plate (user decision): material + profile on plate > material + profile >
+plate (my decision): material + profile on plate > material + profile >
 material on plate > material > default on plate > default. `user_config.py`
 rejects the shapes `_K2_PLAN` would skip silently (a profile under
 `'default'`, nested deeper, or with characters the slicer line can't carry),
@@ -1195,7 +1195,7 @@ below.
 back to `default`: ABS-GF soaked 15 minutes where ABS got 35, and a Z-offset set
 for PLA didn't reach PLA-CF. What a material doesn't set itself now comes from
 the part before its first `-`, plates and profiles included, and only then from
-`default`. It is a rule, not a list of variants (user decision): every variant
+`default`. It is a rule, not a list of variants (my decision): every variant
 among the 49 filament types in Creality Print's profiles is written that way, and
 a new one needs no update. A base nobody configured (`S-PAHT` → `S`) falls through
 to `default`. The material's own values come first as a whole, even a plain
@@ -1225,13 +1225,13 @@ that was a dict too; now that dict's value for the plate counts. A per-plate
 top-level `'default'` still needs its own `'default'`
 ([configuration.md](configuration.md) asks for it): plates it doesn't list get `0` otherwise.
 
-Then, if `tune_profile` (one string for all prints: off | good | best; the
-user chose a single switch over per-material values; `K2_TUNE_PROFILE=` on the
+Then, if `tune_profile` (one string for all prints: off | good | best; I
+chose a single switch over per-material values; `K2_TUNE_PROFILE=` on the
 `START_PRINT` line overrides it, the only `K2_*` param that takes a word) is on and save_variables `k2_tune` has a result for the print's mesh
 temperature (`max(BED_TEMP, default_bed_temp)`, exact match: the bed behaves
 too differently between 50 and 70 °C to borrow), that tier's values replace
 `soak_minutes` (see below), `mesh_stable_*`, `soak_stable_mm_per_min` and `mesh_check_tolerance`
-(source `K2_HEAT_SOAK_CALIBRATE <tier> <temp>C`). Exception (user decision 2026-10-11, after
+(source `K2_HEAT_SOAK_CALIBRATE <tier> <temp>C`). Exception (my decision 2026-10-11, after
 `K2_HEAT_SOAK_CALIBRATE` 50 °C suggested 15 min where 5 gave good PLA first layers):
 `soak_minutes` from the config is a cap, the tuned soak only applies if it is
 shorter; otherwise the source reads `config, K2_HEAT_SOAK_CALIBRATE <tier> <temp>C suggests
