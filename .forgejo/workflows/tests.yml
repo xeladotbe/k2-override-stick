@@ -1,7 +1,8 @@
 # Runs the private tests on every push. Needs the secret CODE_TOKEN: a token that may only read repositories.
 # The tests come from the branch of the same name in the tests repository, else from its main. A tag needs the same tag there.
 # A tag vX.Y.Z is also published on GitHub once every test passed (.github/workflows/release.yml builds the release
-# there). Needs the secret PUBLIC_TOKEN: a GitHub token for the public repository, Contents and Workflows read/write.
+# there), and a branch release/... is copied to GitHub. Needs the secret PUBLIC_TOKEN: a GitHub token for the public
+# repository, Contents and Workflows read/write.
 name: tests
 
 on:
@@ -46,7 +47,7 @@ jobs:
 
   publish:
     needs: tests
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')
     runs-on: build
     container:
       image: python:3.13
@@ -59,17 +60,23 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           git -c http.extraHeader="Authorization: token $TOKEN" clone -q "$SERVER/$REPO.git" code
-      # A final version also moves main. Never forced: if GitHub's main has commits this version lacks, nothing is pushed.
+      # A final version also moves main. Never forced: if GitHub has commits this one lacks, nothing is pushed.
       - name: Push to GitHub
         env:
           TOKEN: ${{ secrets.PUBLIC_TOKEN }}
           PUBLIC: https://github.com/xeladotbe/k2-override-stick.git
         run: |
           [ -n "$TOKEN" ] || { echo "The secret PUBLIC_TOKEN is missing (Settings, Actions, Secrets)"; exit 1; }
+          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          github() { git -C code -c http.extraHeader="Authorization: Basic $login" "$@"; }
           tag="refs/tags/$GITHUB_REF_NAME"
-          case "$GITHUB_REF_NAME" in
+          case "$GITHUB_REF" in
+            refs/heads/*)   # the tested commit; GitHub may already be further if a newer push was faster
+              if github fetch -q "$PUBLIC" "$GITHUB_REF" 2>/dev/null && git -C code merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD; then
+                echo "GitHub already has this commit"; exit 0
+              fi
+              set -- "$GITHUB_SHA:$GITHUB_REF" ;;
             *-*) set -- "$tag" ;;
             *) set -- "$tag" "$tag^{commit}:refs/heads/main" ;;
           esac
-          login=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          git -C code -c http.extraHeader="Authorization: Basic $login" push --atomic "$PUBLIC" "$@"
+          github push --atomic "$PUBLIC" "$@"
