@@ -38,7 +38,11 @@ firmware version.
 
 **Changed a setting:** see [Changing settings later](configuration.md#changing-settings-later).
 
-**Got a new version of this project:** download the ZIP again
+**Got a new version of this project:** run the
+[installer](quick-start.md#the-short-way-the-installer) again, with the stick in
+the printer and while nothing is printing. Your `00_user_config.cfg` stays as it is.
+
+**The same by hand:** download the ZIP again
 ([quick start, step 1](quick-start.md#1-prepare-the-usb-stick)), pull the stick,
 copy the new `k2-overrides` folder onto it and plug it back in. Your
 `00_user_config.cfg` isn't in the download, so it stays as it is. The printer
@@ -85,7 +89,10 @@ printers before everyone gets them. You find them on the
 these docs always lead to the last final version.
 
 - **Installing:** download `k2-overrides.zip` from the pre-release and install it
-  like any [new version](#updating-and-firmware-updates).
+  like any [new version](#updating-and-firmware-updates). Or download
+  `install.ps1` or `install.sh` from the pre-release and add the version:
+  `powershell -ExecutionPolicy Bypass -File install.ps1 -Version v0.9.0-beta.1` or
+  `sh install.sh <printer-ip> v0.9.0-beta.1`.
 - **Feedback:** "works on my printer" already helps, leave a line in the
   [discussions](https://github.com/xeladotbe/k2-override-stick/discussions). If
   something broke, open an

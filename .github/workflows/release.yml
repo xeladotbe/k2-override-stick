@@ -1,6 +1,6 @@
 # On a pushed tag vX.Y.Z: publishes the release with notes generated from the commits since the previous tag
 # (.github/scripts/release_notes.py, an annotated tag's message goes first) and attaches k2-overrides.zip
-# (only the folder that goes on the stick). A tag with a hyphen (vX.Y.Z-beta.N) becomes a pre-release: releases/latest,
+# (only the folder that goes on the stick) and the installer scripts. A tag with a hyphen (vX.Y.Z-beta.N) becomes a pre-release: releases/latest,
 # and with it the download links in the docs, stays on the last final version.
 name: Release
 
@@ -39,4 +39,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PRERELEASE: ${{ contains(github.ref_name, '-') }}
-        run: gh release create "$GITHUB_REF_NAME" k2-overrides.zip --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag --prerelease="$PRERELEASE"
+        run: gh release create "$GITHUB_REF_NAME" k2-overrides.zip installer/install.ps1 installer/install.sh --title "$GITHUB_REF_NAME" --notes-file notes.md --verify-tag --prerelease="$PRERELEASE"

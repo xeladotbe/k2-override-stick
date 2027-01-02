@@ -50,6 +50,30 @@ Until v0.8 this project was called K2 Override Stick.
 > warranty (see [LICENSE](LICENSE)); you are responsible for your printer and
 > your prints.
 
+## Quick installation
+
+You need a USB stick in the printer (it may be empty) and root access enabled
+on the printer. Then run one line on your computer:
+
+**Windows (PowerShell):**
+
+```powershell
+irm https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.ps1 | iex
+```
+
+**macOS, Linux:**
+
+```sh
+curl -fsSL https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.sh | sh
+```
+
+It asks for the printer's IP address and root password, copies the latest
+release to the stick and restarts Klipper once, so don't run it during a print.
+You can read the scripts first: [`install.ps1`](installer/install.ps1),
+[`install.sh`](installer/install.sh).
+
+Before the first print, [set up the slicer](docs/quick-start.md#3-set-up-the-slicer).
+
 ## Documentation
 
 **New here? Start with the [Quick start](docs/quick-start.md).** It takes you

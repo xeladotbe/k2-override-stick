@@ -27,6 +27,33 @@ New to these words?
 | Bed mesh | a height map from many probed points, so the first layer follows an uneven bed |
 | Heat soak | waiting after the bed is hot, because it keeps changing its shape while it warms through |
 
+## The short way: the installer
+
+It replaces steps 1 and 2. Plug the stick into the printer (it may be empty),
+open a terminal on your computer and run one line:
+
+- **Windows (PowerShell):**
+
+  ```powershell
+  irm https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.ps1 | iex
+  ```
+
+- **macOS, Linux:**
+
+  ```sh
+  curl -fsSL https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.sh | sh
+  ```
+
+You can read the scripts first: [`install.ps1`](https://github.com/xeladotbe/k2-override-stick/blob/main/installer/install.ps1),
+[`install.sh`](https://github.com/xeladotbe/k2-override-stick/blob/main/installer/install.sh).
+
+It asks for the printer's IP address and the root password. Press Enter for the
+value in brackets, Creality's default password. Then it downloads the latest
+release, copies it to the stick and runs the bootstrap, which restarts Klipper
+once. When it says `Done`, go on with [step 3](#3-set-up-the-slicer).
+
+Did it stop with an error? The message says why; steps 1 and 2 do the same by hand.
+
 ## 1. Prepare the USB stick
 
 1. Download

@@ -41,6 +41,7 @@ k2-override-stick/
 │   ├── 60_screws.cfg             # K2_SCREWS_TILT: minutes per leveling screw
 │   └── 70_maintenance.cfg        # K2_MAINTENANCE: moves that spread fresh grease
 │   (modules/dynamic_bed_mesh.py + .cfg: the Klipper module and its section, installed on demand by bootstrap.sh)
+├── installer/                    # install.ps1, install.sh: install over SSH, attached to each release
 ├── LICENSE
 └── docs/DESIGN.md
 ```
@@ -1503,7 +1504,11 @@ install must not miss; then the commits since the previous tag grouped by
 type, `chore`/`ci`/`test`/`build`/`style` left out; then the usual upgrade
 steps) and attaches `k2-overrides.zip` (without `00_user_config.cfg`, with
 `00_version.cfg` stamped to "<tag> (<commit>)", the first line of `K2_STATUS`:
-a user's report then says exactly what they run).
+a user's report then says exactly what they run) and the two scripts from
+`installer/`. They unpack the ZIP into the printer's `/tmp`, copy it to the stick
+there and run `bootstrap.sh`; only "Overrides active" in the log of that run
+counts as success, because the bootstrap also ends with 0 during a print. The part
+that runs on the printer is in both scripts, change it in both.
 Preview the notes locally with `python .github/scripts/release_notes.py
 v0.4.0` before the tag exists. The workflow builds the ZIP itself: a release
 created by its token wouldn't trigger a second workflow.
