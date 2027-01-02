@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Shared Moonraker HTTP helpers for bootstrap.sh/teardown.sh.
 # Plain HTTP over nc, since this BusyBox has neither curl nor wget. Meant to
 # be sourced (". common.sh"), not executed directly.

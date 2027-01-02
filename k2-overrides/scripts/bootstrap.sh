@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+
 set -e
 
 # Run from a private copy in /tmp: a shell keeps its script file open, and a

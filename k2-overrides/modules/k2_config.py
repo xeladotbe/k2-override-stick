@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # K2_SET changes any setting from the console, K2_SAVE writes it to 00_user_config.cfg (docs/DESIGN.md: "Saving settings")
 #
 # K2_SAVE writes the copy the printer uses and, if it is there, the user's file on the stick. It also keeps a Z-offset that was

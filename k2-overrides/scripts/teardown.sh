@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 . "$SCRIPT_DIR/common.sh"

@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Any USB disk (sda, sdb, ...): a stick that wasn't cleanly unmounted can come back as sdb.
 case "$DEVNAME" in
     sd*) ;;

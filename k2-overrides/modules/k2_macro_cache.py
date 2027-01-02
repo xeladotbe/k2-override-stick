@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Keeps our macros compiled on disk, so Klipper starts faster (docs/DESIGN.md: "Macro cache")
 #
 # Klipper compiles every macro with Jinja2 at each start, on the K2 the slowest part of loading the config. This module

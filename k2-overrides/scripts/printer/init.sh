@@ -1,4 +1,7 @@
 #!/bin/sh /etc/rc.common
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Boot counterpart of /etc/hotplug.d/block/95-k2-overrides. Coldplug may fire
 # before Klipper is up, or not at all, so once the system is up: apply the
 # stick if it is there, else deactivate the overrides (stick pulled while the

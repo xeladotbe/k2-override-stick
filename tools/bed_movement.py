@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+
 """Measures how the bed of a Creality K2, K2 Pro or K2 Plus moves while it warms up.
 
     python bed_movement.py 192.168.1.50              bed at 70 C

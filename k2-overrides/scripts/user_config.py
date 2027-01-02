@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Run by bootstrap.sh with Klipper's own Python: user_config.py <00_user_config.cfg> <00_defaults.cfg> [<out.cfg>]
 # With <out.cfg>: checks the file and writes what Klipper gets, [k2_settings ...] turned into USER_CONFIG variables.
 # Without: checks the file as Klipper would read it. Exit 0 = fine, 3 = rejected (stdout: where, then why),

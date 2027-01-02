@@ -1,3 +1,6 @@
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Moves the active bed mesh along with the bed while it warms up or cools down (proof of concept, ADR-034)
 #
 # Every point of a freshly probed mesh moves by its own share of how the bed's warmth has changed since it was probed. The

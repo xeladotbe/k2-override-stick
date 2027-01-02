@@ -1,4 +1,7 @@
 #!/bin/sh
+# Copyright (c) 2026 Alexander Martin, MIT License
+# https://github.com/xeladotbe/k2-override-stick
+#
 # Removes everything bootstrap.sh set up, cached mesh profiles included, and
 # restarts Klipper. The stick can stay plugged in: the triggers go first.
 #   ssh root@<printer-ip> "sh /mnt/exUDISK/k2-overrides/scripts/uninstall.sh"
