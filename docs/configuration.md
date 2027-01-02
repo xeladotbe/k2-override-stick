@@ -68,7 +68,8 @@ z_offset: 0.03
 - **Material** is your slicer's filament type, upper or lower case. **Plate
   names** are written exactly as the slicer shows them, case included.
 - **Values** are plain numbers with a dot. `macro_cache` is `off` or `on`,
-  `tune_profile` is `off`, `good` or `best`, both only under `[k2_settings default]`.
+  `tune_profile` is `off`, `good` or `best`, `dynamic_bed_mesh_warm_start` is `adaptive`
+  or `full`, all three only under `[k2_settings default]`.
 - **Bed screw settings** (`screw_*`) have no heading. Add them to the same file in
   the advanced notation, see
   [Leveling the bed screws](tuning.md#leveling-the-bed-screws).
@@ -96,7 +97,8 @@ its variants, e.g. ABS-GF.
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. With `dynamic_bed_mesh` also for larger prints: `0` = always a full fresh mesh. |
 | `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed by the bootstrap once this is `1` in the file on the stick) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](dynamic-bed-mesh.md#3-calibrate) at this bed temperature or higher; otherwise soak and cache as usual. |
 | `dynamic_bed_mesh_soak_minutes` | `0` | Only with `dynamic_bed_mesh`: soak this many minutes before the fresh mesh. The bed moves most at the beginning, so the module has less left to predict. `0` = start at once. Never longer than `soak_minutes`, which stays the soak for prints the module can't follow. |
-| `dynamic_bed_mesh_max_correction` | `0` | Only with `dynamic_bed_mesh`: the module moves no point of the mesh further than this many mm (`0.05` to `1`). `0` = the module's own value, 0.5 mm. |
+| `dynamic_bed_mesh_warm_start` | `adaptive` | Only with `dynamic_bed_mesh`: the mesh if the bed was warm for long or is cooling, for example right after another print. `adaptive` = only around the print, as after a cold start, `full` = the whole bed. One value for all prints. |
+| `dynamic_bed_mesh_max_correction` | `0.5` | Only with `dynamic_bed_mesh`: the module moves no point of the mesh further than this many mm (`0.05` to `1`). |
 | `mesh_check_tolerance` | `0.025` | How many mm a [cached mesh](how-it-works.md#bed-mesh-cache) may be off before it is measured again, `0` = no check. |
 | `mesh_max_uses` | `20` | Measure a cached mesh again after this many prints, `0` = never. |
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |
@@ -241,7 +243,8 @@ settings under the name of its filament profile in the slicer:
 - The plate starts after the last ` on ` of a heading. A profile named e.g.
   `Glow on Dark` therefore needs a plate (`... with profile Glow on Dark on High
   Temp Plate`) or the [advanced notation](#advanced-notation).
-- Every setting except `tune_profile` and `macro_cache` works per profile.
+- Every setting except `tune_profile`, `macro_cache` and
+  `dynamic_bed_mesh_warm_start` works per profile.
 - A filament without settings of its own uses its material's, and so does a
   print without `FILAMENT_PROFILE=`.
 
@@ -334,7 +337,8 @@ Rules:
   `'default'`, or unlisted plates get `0`. A filament profile's unlisted plate
   uses the profile's `'default'`, otherwise the material's value for that plate.
 - Numbers use a dot, text goes in quotes (`'best'`, not `{'best'}`).
-  `tune_profile`, `macro_cache` and the `screw_*` settings are not per material.
+  `tune_profile`, `macro_cache`, `dynamic_bed_mesh_warm_start` and the `screw_*`
+  settings are not per material.
 - The bootstrap doesn't apply a file with a syntax or type mistake. A
   [manual installation](manual-installation.md) has no such check.
 

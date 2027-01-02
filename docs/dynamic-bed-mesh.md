@@ -99,7 +99,7 @@ the print soaks as usual.
 At the print start the `Plan:` line says `mesh dynamic`, usually with `soak none`:
 
 ```
-[K2_OVERRIDES] Plan: PLA on High Temp Plate, bed 50C, mesh dynamic (fresh, moved along with the bed), soak none, Z-offset 0.015
+[K2_OVERRIDES] Plan: PLA on High Temp Plate, bed 50C, mesh dynamic (fresh around the print, moved along with the bed), soak none, Z-offset 0.015
 ```
 
 During the print, `K2_STATUS` in the console shows what the module does right now and up
@@ -149,6 +149,18 @@ dynamic_bed_mesh_soak_minutes: 10
 ```
 
 This also works for [one material or plate](configuration.md#simple-notation).
+
+**First layer worse when the bed is still warm from the last print?** Let the printer
+measure the full mesh then, about 4 minutes on a K2 Plus. After a cold start it still
+probes only around the print. [Why this can help](#how-it-works).
+
+```
+[k2_settings default]
+dynamic_bed_mesh: 1
+dynamic_bed_mesh_warm_start: full
+```
+
+This one counts for all prints, so it only works under `[k2_settings default]`.
 
 **Largest correction:** by default the module moves no point by more than 0.5 mm. To
 change that (0.05 to 1 mm):
@@ -246,7 +258,8 @@ The sum runs over several pairs of time constants (`fast` 2 to 20 minutes, `slow
 part better than a short calibration can.
 
 **3. Limits.** No point rises more than 25 % plus 0.01 mm beyond what the calibration
-saw, and never more than `max_correction` (0.5 mm).
+saw, and never more than
+`dynamic_bed_mesh_max_correction` (0.5 mm).
 
 **An example.** One K2 Plus, bed at 50 °C, started cold. At the mesh `x1` was 27 °C and
 `x2` 23 °C. In the middle of the bed all `a` add up to 0.0053 and all `b` to 0.0058. Once
@@ -259,10 +272,29 @@ everything has reached 50 °C, the middle should have risen by
 After 85 minutes the module was at 0.21 mm. That bed isn't a stock one, so expect other numbers
 on yours.
 
+**Why the mesh around the print is enough.** Every point that is probed has its real,
+measured height, in a full mesh as well as in a small one. Only the movement after that is
+calculated, in the same way for both. So the printer probes only around the print, also on
+a bed that is still warm from the last one.
+
+A full mesh has one advantage: it shows the whole dome of the bed, and from that the module
+can tell how warm the bed is inside, so how much movement is still to come. A mesh around a
+larger print usually shows enough of the dome too. A few centimeters look almost the same cold and
+warm, there the module relies on the bed temperatures it has recorded. After a cold start
+these are right anyway. After a long print or a pause they can be a little off: on my bed
+that made 0.005 to 0.008 mm in about half an hour, not worth 4 minutes of probing to me.
+I don't know yet how much it is on other beds. If your first layer is worse in a print
+started on a warm bed than after a cold start, try
+[`dynamic_bed_mesh_warm_start: full`](#adjust-it) and [tell me](#feedback).
+
+The full mesh is still measured if the print reaches beyond the probed points, if the file
+doesn't contain the outline of every object, if its name contains `#`, `*` or `;`, or for
+every print with [`small_print_adaptive_mesh: 0`](configuration.md#settings).
+
 **What is uncertain.** A calibration sees the first 30 to 60 minutes; everything after
-that is calculated, not measured. If the bed was already warm at the mesh, the module
-also compares the shape it measured with the one it expected and corrects its estimate
-of `x2`. When it can't tell how warm the bed is inside, it does nothing and the print
+that is calculated, not measured. If the bed was already warm for long at the mesh, or is
+cooling, the module also compares the shape it measured with the one it expected and
+corrects its estimate of `x2`, as long as the mesh shows enough of the dome. When it can't tell how warm the bed is inside, it does nothing and the print
 soaks as usual.
 
 The calibration only measures while the bed warms up. Going from a hot bed to a much

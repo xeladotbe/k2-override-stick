@@ -153,9 +153,16 @@
 #     'ABS': 10,
 #     }
 #
+# === dynamic_bed_mesh_warm_start ===
+#   Only with dynamic_bed_mesh: the mesh if the bed was warm for long or is
+#   cooling. 'adaptive' = only around the print, as after a cold start,
+#   'full' = the whole bed. One value for all prints.
+#
+# variable_dynamic_bed_mesh_warm_start: 'full'
+#
 # === dynamic_bed_mesh_max_correction ===
 #   Only with dynamic_bed_mesh: the module moves no point of the mesh further
-#   than this (mm, 0.05 to 1). 0 = the module's own value, 0.5.
+#   than this (mm, 0.05 to 1).
 #
 # variable_dynamic_bed_mesh_max_correction: 0.4
 #

@@ -261,10 +261,14 @@ idle ─────────────── START_PRINT ─────�
      ('default'), no soak, no reference points, no drift check; the cache stays
      as it was (the mesh is of a bed that has not settled). `around` in the plan: it is
      only measured around the print (`GCODE_FILE=` as for `adaptive`), whatever the size,
-     since nothing outside is used or cached. Not if the bed was warm for longer than the
-     calibration measured or is cooling (`long_warm` in the module's status, the rule of
-     ADR-052): then the module reads from the shape of the full mesh how warm the bed is
-     (ADR-054). Nor with an object without outline, or `small_print_adaptive_mesh: 0`. If the
+     since nothing outside is used or cached. Also on a bed that was warm for long or is
+     cooling (ADR-065): until 2027-01-02 that gave a full mesh, so that the module could read
+     from its shape how warm the bed is (ADR-054). That changed the prediction by 0.005 to
+     0.008 mm in about half an hour (my bed), for 4 minutes of probing at nearly every second
+     print. A mesh around a larger print often still shows enough of the shape for it.
+     `dynamic_bed_mesh_warm_start: full` (default `adaptive`) brings the full mesh back for such a bed,
+     because other beds were not measured. One value for all prints: it depends on the bed, not on the material. Always full with an object without outline, `small_print_adaptive_mesh: 0`, or an older module
+     without `long_warm` in its status (it only follows full meshes). If the
      print reaches points that were not probed, `_K2_MESH_REACHES` measures the full mesh
      right away instead of falling back to the soak. Otherwise
      `follow_why` says why, the console too, and the print soaks as usual.
@@ -695,17 +699,18 @@ start and changes nothing. If `_K2_MESH_VERIFY` marks a mesh as measured on a mo
 bed, the next print soaks again; a later run that sees the bed move removes `still`.
 
 How far a point may be raised comes from the calibration: what it rose there plus
-25 % and 0.01 mm, never more than `max_correction` (ADR-053; 0.5 mm, 0.05 to 1). It is the
-setting `dynamic_bed_mesh_max_correction` on the stick, which `_K2_BEGIN` sends with every print
-(`MAX_CORRECTION=`, clamped, 0 = the module's own value from `[dynamic_bed_mesh]`). Before
-2026-12-26 it could only be set in a `dynamic_bed_mesh.cfg` next to `printer.cfg`, which a firmware
-update may delete; that file still works. The state file keeps the value for a print continued after a
-power cut. The calibration file keeps the measured value, so a change needs no new calibration. Until 2026-12-24 the
+25 % and 0.01 mm, never more than `dynamic_bed_mesh_max_correction` (ADR-053; 0.5 mm, 0.05 to 1).
+`_K2_BEGIN` sends this setting with every print (`MAX_CORRECTION=`, clamped, 0 = 0.5). Everything
+that concerns prints is set in `00_user_config.cfg` only, `[dynamic_bed_mesh]` is internal
+(ADR-066; `log` and paths, for troubleshooting). Until 2027-01-02 `max_correction` in a
+`dynamic_bed_mesh.cfg` next to `printer.cfg` counted while the setting was 0. The module still
+reads it, because Klipper refuses to start with an unknown option, but each print replaces it.
+The state file keeps the value for a print continued after a power cut. The calibration file keeps the measured value, so a change needs no new calibration. Until 2026-12-24 the
 limit was fixed at 0.25 mm; on the user's 70 °C calibration 63 of 81 points ran into that
 unnoticed. 0.5 mm just covers the first hour of that bed scaled to 100 °C. If
 points reach it, the result of the calibration says so. Too much correction
 upwards only lifts the nozzle; downwards the limit stays the measured fall plus
-0.02 mm, and `max_correction` holds there too.
+0.02 mm, and this limit holds there too.
 
 `checked()` refuses a calibration file with anything `build()` would not write (axes,
 time constants, covered range, limits, a point that would move more than 2 mm). The
@@ -874,7 +879,8 @@ rise of 0.11-0.12 mm by minute 35, but 0.16-0.31 mm after 10 h. Only a bed that 
 warm for long can show that. So every complete mesh is kept in
 `dynamic_bed_mesh_meshes.json` with the bed temperatures of the day before it (the
 last 30, written by a thread 15 s later, so a grid Creality replaces is not kept).
-Nothing uses them yet. They show the shape only: every print homes again.
+Nothing uses them yet. They show the shape only: every print homes again. Since
+ADR-065 a dynamic mesh is rarely a complete one without `dynamic_bed_mesh_warm_start: full`, so few are added.
 
 Probe times: the module wraps `probe._probe` (Klipper's `probe.py`, the one
 function every probe goes through, also Creality's own mesh) and notes time and

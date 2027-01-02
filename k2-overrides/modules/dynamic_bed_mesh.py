@@ -29,9 +29,9 @@
 #
 # Why it is done this way: docs/DESIGN.md (the ADR numbers).
 #
+# Settings for prints are in 00_user_config.cfg (dynamic_bed_mesh...). Only for troubleshooting, normally not needed:
 # [dynamic_bed_mesh]
 # calibration: dynamic_bed_mesh.json     # next to printer.cfg unless the path is absolute
-# max_correction: 0.5              # mm: no point is moved further, whatever the calibration says (0.05 to 1)
 # log: False                       # True: a line per minute in dynamic_bed_mesh_log.csv (at most LOG_MAX bytes)
 import bisect, itertools, json, logging, math, os, threading, time
 import numpy as np
@@ -109,7 +109,8 @@ class DynamicBedMesh:
         self.prev, self.strikes = None, 0             # the last followed mesh, for the run time check (ADR-036)
         self.chamber_name = config.get('chamber_sensor', CHAMBER)
         self.tolerance = config.getfloat('target_tolerance', 3., minval=0.)
-        self.limit = self.own_limit = config.getfloat('max_correction', CAP, minval=LOWEST, maxval=1.)   # own: without MAX_CORRECTION=
+        # Every print sets it (MAX_CORRECTION=). The old option is still read: Klipper refuses to start with an unknown one.
+        self.limit = config.getfloat('max_correction', CAP, minval=LOWEST, maxval=1.)
         self.plate = (None, None)                     # (print, its plate), from the macros
         self.enabled = config.getboolean('enable', False)
         self.logs = config.getboolean('log', False)
@@ -1180,7 +1181,7 @@ class DynamicBedMesh:
         if plate is not None:
             self.plate = (self._printing(self.reactor.monotonic()), plate or None)
         if limit is not None:                          # 0: the module's own
-            self._set_limit(max(limit, LOWEST) if limit else self.own_limit)
+            self._set_limit(max(limit, LOWEST) if limit else CAP)
         enable = gcmd.get_int('ENABLE', None, minval=0, maxval=1)
         if enable is not None and self.cal is not None:
             self.enabled = bool(enable)
