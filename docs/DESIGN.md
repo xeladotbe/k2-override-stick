@@ -15,10 +15,9 @@ decisions. For installation see the [quick start](quick-start.md), for settings 
 
 ```
 k2-override-stick/
-├── k2-overrides/                 # goes onto the stick root, folder name is the marker
+├── k2-overrides/                 # what gets installed; on a stick it lies in the root, the folder name is the marker
 │   ├── scripts/
-│   │   ├── bootstrap.sh          # applies the stick (hotplug "add", boot script, manual)
-│   │   ├── teardown.sh           # switches the overrides off (cached on the printer)
+│   │   ├── bootstrap.sh          # sets the printer up (installer, boot script, hotplug "add", manual)
 │   │   ├── uninstall.sh          # undoes everything bootstrap.sh did, mesh cache included (manual)
 │   │   ├── common.sh             # Moonraker HTTP helpers over nc (no curl/wget on the printer)
 │   │   ├── user_config.py        # checks and translates 00_user_config.cfg, run by Klipper's Python
@@ -27,7 +26,7 @@ k2-override-stick/
 │   │       └── init.sh           # → /etc/init.d/k2-overrides (procd rc.common, START=99)
 │   ├── 00_defaults.cfg           # USER_CONFIG with every setting's default
 │   ├── 00_state.cfg              # save_variables, SET_OVERRIDE_ACTIVE, per-print state _K2 + helpers
-│   ├── 00_user_config.cfg        # the user's USER_CONFIG overrides (not in git, created by bootstrap.sh)
+│   ├── 00_user_config.cfg        # the user's USER_CONFIG overrides (not in git, on the stick, created by bootstrap.sh)
 │   ├── 00_user_config.cfg.example  # template for the above: [k2_settings] headings
 │   ├── 00_user_config.advanced.example  # all settings in the variable_ notation, as comments
 │   ├── 00_version.cfg            # _K2_VERSION: 'dev', the release workflow writes "<tag> (<commit>)" into the zip
@@ -51,28 +50,40 @@ k2-override-stick/
 A firmware update can wipe `/mnt/UDISK` (including `printer_data/config`) and
 `/etc`; the V1.1.6.4 → V1.1.7.0 update instead kept `/mnt/UDISK` (our copies,
 includes, mesh profiles, version file) and only replaced `gcode_macro.cfg`,
-which undid our renames. Bootstrap handles both. Everything lives on the stick; the printer keeps only the two trigger
-scripts in `/etc` and a cache in `/mnt/UDISK/.k2-overrides`. `bootstrap.sh`
-installs the trigger scripts itself, so a new or reset printer needs one manual
-bootstrap run and nothing else.
+which undid our renames. Bootstrap handles both.
+
+**Where the files are** (ADR-067, v0.9.0). The printer keeps a complete copy of
+`k2-overrides` in `/mnt/UDISK/.k2-overrides/source` and starts from it. A stick is
+optional. Up to v0.8 everything lived on the stick, and the printer switched the
+overrides off when it was pulled: that made the stick a requirement, and twice a USB
+dropout nobody caused left the next print stock (2026-11-01, 2026-11-29).
+
+| Run from | When | Files | Settings |
+|---|---|---|---|
+| any folder, usually `/tmp` | installer, by hand | copied to the printer, and to the stick if one is mounted | as below |
+| the stick | plugged in, or boot with it | copied to the printer if they differ | the stick's `00_user_config.cfg` |
+| the printer's copy | boot without a stick | as they are | `custom/00_user_config.cfg` |
+
+With a stick the stick always wins, older version or not: that keeps "copy a version
+onto the stick and plug it in" working in both directions. So the installer has to update
+the stick too, else the next boot would bring the old version back; it warns if the stick
+can't be written. User files (`00_user_config*.cfg`, `*.bak`) are never part of the copy.
 
 Klipper macros can't be unloaded at runtime, so the copied files stay on the
 printer. On/off is the persistent `save_variables` key `override_active`, set
 by `SET_OVERRIDE_ACTIVE`; with 0, every override passes straight through to
 stock (`START_PRINT` checks it, all other hooks only act inside our own flow).
 
-**Triggers.** The hotplug script reacts to `sd*` add/remove. On add it waits
-for the mount at `/mnt/exUDISK` and runs `bootstrap.sh` from the stick in the
-background; on remove it runs the cached `teardown.sh`, which waits 15 s and
-switches off only if the stick hasn't come back (mounted device node and
-`k2-overrides` folder): on 2026-11-01 the stick dropped off the USB bus mid-print
-(`usb 1-1.1: USB disconnect`, nobody touched it) and was mounted again 11 s
-later. One remove fires per block device (`sda`, `sda1`), so it runs twice.
-The boot script covers
-what hotplug can't: at power-on the "add" may fire before Klipper/Moonraker are
-up (or not at all), and a stick pulled while the printer was off never sends
-"remove". At boot it waits for the mount and runs `bootstrap.sh` (stick present)
-or `teardown.sh` (no stick).
+**Triggers.** The hotplug script waits on `add` of an `sd*` device for the mount at
+`/mnt/exUDISK` and runs `bootstrap.sh` from the stick in the background; `remove` does
+nothing. The boot script covers what hotplug can't: at power-on the "add" may fire before
+Klipper/Moonraker are up (or not at all). It waits up to 40 s for the mount and runs the
+stick's `bootstrap.sh`, or the printer's copy if there is none.
+
+**On and off.** A run switches the overrides on, unless the user switched them off
+(`override_active = 0` in `.variables.cfg`) and nothing new was installed. So
+`SET_OVERRIDE_ACTIVE VALUE=0` survives a restart. A cached `teardown.sh` means that an
+older version was in charge until now, whose 0 may come from pulling the stick: then on.
 
 **`bootstrap.sh`**, in order:
 
@@ -82,16 +93,15 @@ or `teardown.sh` (no stick).
    next plug-in comes up as `sdb` and isn't mounted at all (seen once on
    hardware 2026-09-29; a reboot clears it). Then the lock
    (`/tmp/k2-overrides.lock`, tmpfs, so a stale lock can't survive a reboot):
-   hotplug, boot script and manual runs can overlap.
+   hotplug, boot script and manual runs can overlap. It holds the folder the run started
+   from: a second run from the same folder ends at once, one from another folder waits up
+   to 3 min, or a stick plugged in while the printer's copy is being applied would be missed.
 2. Installs `scripts/printer/hotplug.sh` and `init.sh` into `/etc` if missing or
    different (copy, `chmod`, atomic `mv`) and enables the boot script if
    `/etc/rc.d` has no link yet.
 3. Waits until Klipper has left its startup phase, also when it is in `error`
    (so a broken config can still be repaired). Then stops if a print runs or
-   is paused (the restart in step 11 would kill it), after only
-   `SET_OVERRIDE_ACTIVE VALUE=1` if our macros are loaded: the switch is only
-   read by `START_PRINT`, and without it a stick that came back mid-print left
-   the next print stock (2026-11-01).
+   is paused (the restart in step 11 would kill it).
 
    `print_running` answers in three states: running, none, or *unknown* when
    Moonraker gives no HTTP answer at all. Unknown used to count as "no print",
@@ -111,13 +121,13 @@ or `teardown.sh` (no stick).
    (`_K2_MIGRATE`, `SET_OVERRIDE_ACTIVE`), so a missing file can't be the sign;
    the sign is that none of our data keys (`k2_tune*`, `k2_mesh_*`) are in it.
    Then `.k2-overrides/variables.cfg.bak` comes back, or if that is gone too
-   `.variables.cfg.bak` on the stick; the printer's copy first, since a stick
+   `.variables.cfg.bak` on a stick; the printer's copy first, since a stick
    may have been used on another printer. That forces the restart in step 11,
    and `_K2_DATA_RESTORED` says so in the console (an older format is then
    migrated, see Data migrations below). Not with Moonraker silent
    (`PRINT_UNKNOWN`): without the restart Klipper would write its in-memory
-   variables over the file. A file with our data is copied to both places
-   whenever it differs, so the backup is as old as the last bootstrap run.
+   variables over the file. A file with our data is copied to the
+   printer's backup and a plugged-in stick whenever it differs (after step 6), so the backup is as old as the last bootstrap run.
 5. Checks that `gcode_macro.cfg` has a section for each of the six macros we
    redefine, either under its own name or already as `X_STOCK`. If one is
    missing, nothing is written, the run ends with an error, and an include of
@@ -127,7 +137,11 @@ or `teardown.sh` (no stick).
    ended the run inside the migration: some sections renamed, no version file
    and no include, i.e. a printer without `START_PRINT`, and every later
    bootstrap stopped at the same place (2026-11-13).
-6. **Migrations**: numbered, ordered renames of stock macro sections in
+6. Copies the files to `source/` if they differ (into `source.new`, then renamed), from the
+   installer also to the stick, and works with `source/` from here on. If the printer's copy
+   can't be written, the run ends with an error before anything is set up.
+
+   **Migrations**: numbered, ordered renames of stock macro sections in
    `gcode_macro.cfg` (`[gcode_macro X]` → `[gcode_macro X_STOCK]`), tracked in
    `.k2-overrides/version`. A number, once shipped, is never redefined; a
    correction gets a new number (a stick already at that version would skip a
@@ -137,8 +151,7 @@ or `teardown.sh` (no stick).
    |---|---|
    | 1 | `START_PRINT`, `PRINT_PREPARE_CLEAR`, `BED_MESH_CALIBRATE_START_PRINT`, `END_PRINT`, `RESUME_EXTERNAL_PROCESS`, `PRINT_TEMP_SET` |
 
-7. Creates `00_user_config.cfg` on the stick from `00_user_config.cfg.example`
-   if it is missing, then syncs the stick's `*.cfg` into `config/custom/` (only
+7. Syncs the `*.cfg` into `config/custom/` (only
    if the content differs). Two kinds are warned about and left out: a second
    `00_user_config*.cfg`, since `k2_overrides.cfg` includes that pattern and
    Klipper reads the matches sorted, so `00_user_config_old.cfg` (`_` sorts
@@ -149,14 +162,26 @@ or `teardown.sh` (no stick).
    `user_config.py`, run by the `python_path` from `/printer/info`, checks it
    and writes what goes into `custom/` (see Settings resolution). A rejected
    file isn't installed; the installed copy stays if Klipper can read it, else
-   it is removed and the defaults apply. After step 11,
+   it is removed and the defaults apply. A stick without the file gets the printer's
+   settings, or `00_user_config.cfg.example` if there are none.
+
+   Without a stick the file is `custom/00_user_config.cfg` itself, as in a manual
+   installation: the user edits it in Fluidd, `K2_SAVE` writes it, and the same check runs
+   over it. `[k2_settings]` headings in it are translated (the original stays as
+   `00_user_config.bak`). A rejected file becomes `00_user_config_rejected.txt`, because
+   Klipper doesn't start with it, and `.k2-overrides/user_config.bak`, the last good one,
+   comes back. The `.txt` is checked again at every run and used once it is correct. The
+   backup also comes back if `custom/` was deleted. A new printer gets
+   `00_user_config.advanced.example`, which explains every setting.
+
+   After step 11,
    `_K2_USER_CONFIG_CHECK` shows the rejection in the console and keeps it for
    `K2_STATUS` (or clears it). Without a working Python (no interpreter, or any
    exit code other than 0 and 3) a file is installed unchecked, unless it has
    `[k2_settings]` headings, which would stop Klipper.
 8. Removes retired files: a manifest (`.k2-overrides/installed.list`) lists
    what bootstrap installed; a file in it that is no longer one of ours (gone
-   from the stick, or now ignored as above) loses its copy and its include.
+   from the new version, or now ignored as above) loses its copy and its include.
    Files someone else put into `custom/` are never touched.
 9. One line `[include custom/k2_overrides.cfg]` in `printer.cfg`, **before**
    the `#*# <---- SAVE_CONFIG ---->` trailer (see facts below). That file
@@ -165,21 +190,21 @@ or `teardown.sh` (no stick).
    (one per file up to v0.2.0) are removed. The simulator loads the files
    through `k2_overrides.cfg` and checks that it lists every `.cfg` once, in
    file name order.
-10. Caches `teardown.sh` + `common.sh` on the printer (the stick is gone when
-   they are needed).
+10. Removes the cached `teardown.sh` and `common.sh` of older versions.
 11. `FIRMWARE_RESTART` via Moonraker if anything changed, but not before
    `motor_control` reports `motor_ready` (at most 1 min): after each start
    Klipper writes the parameters of the motor boards for some seconds, and a
    restart shouldn't cut that off. Then waits for `ready` (logs Klipper's
-   `state_message` if it doesn't come back), then `SET_OVERRIDE_ACTIVE VALUE=1`.
+   `state_message` if it doesn't come back), then `SET_OVERRIDE_ACTIVE VALUE=1` (see
+    "On and off").
 
 `uninstall.sh` reverses this (same `/tmp` copy and lock, refuses during a
 print): triggers first, so a plugged-in stick can't set things up again, then
 `K2_CLEAR_MESH_CACHE` while our macros are still loaded, then every
 `[gcode_macro X_STOCK]` back to `X` (rather than restoring the `.orig` backup,
 which may predate a firmware update), the manifest's includes and files,
-`.variables.cfg`, `.k2-overrides/`, the stick's `.variables.cfg.bak` (if it
-was started from the stick; a reinstall would otherwise restore it), and a
+`.variables.cfg`, `.k2-overrides/`, the `.variables.cfg.bak` on a plugged-in
+stick (a reinstall would otherwise restore it), and a
 `FIRMWARE_RESTART`.
 
 Bootstrap logs through `logger` only: `logread | grep k2-overrides`.
@@ -836,7 +861,7 @@ translating and changing.
   translation of the stick's file before, it is afterwards too, so the next bootstrap
   finds no difference and doesn't restart Klipper. Otherwise (edited on the stick, not
   applied yet) both are changed on their own.
-- Stick out or not writable: `unsaved_settings.json` holds each change with the value
+- Stick out (only if there ever was one: `.k2-overrides/stick_used`) or not writable: `unsaved_settings.json` holds each change with the value
   before it. The bootstrap (`user_config.py --carry`) enters it on the stick only if the
   stick still has that old value; another one is the user's newer edit and stays.
 - The display's Z-offset is `homing_origin.z`. It counts as set by the user if it differs from
@@ -1218,7 +1243,7 @@ own map.
 `USER_CONFIG` is defined twice: `00_defaults.cfg` with every setting, then
 the user's `00_user_config.cfg`. Klipper merges same-named sections key by key
 (later file wins), so the user file overrides whole settings, never parts of
-one. It is git-ignored and only created on the stick, so an update can't
+one. It is git-ignored and not part of a release, so an update can't
 overwrite it.
 
 For every setting in `USER_CONFIG`:
@@ -1456,14 +1481,13 @@ with soak + 120 s and the heaters switched off mid-soak.
 
 ## Development
 
-Edit in the repo, copy to the stick in the printer, run bootstrap:
+Edit in the repo, copy to the printer, run bootstrap (a stick in the printer gets the
+files too):
 
 ```sh
-scp -O -r k2-overrides root@<printer-ip>:/mnt/exUDISK/
-ssh root@<printer-ip> "sh /mnt/exUDISK/k2-overrides/scripts/bootstrap.sh"
+scp -O -r k2-overrides root@<printer-ip>:/tmp/
+ssh root@<printer-ip> "sh /tmp/k2-overrides/scripts/bootstrap.sh"
 ```
-
-(Copy the folder into `/mnt/exUDISK/`, the stick root: with `/mnt/exUDISK/k2-overrides/` as the target, `scp -r` would nest a second `k2-overrides` inside. Works the same on Windows.)
 
 Useful Moonraker queries, e.g. `http://<printer-ip>:7125/printer/objects/query?bed_mesh`,
 `...?gcode_macro%20_K2` (current phase and plan), `/server/gcode_store`
@@ -1511,8 +1535,8 @@ type, `chore`/`ci`/`test`/`build`/`style` left out; then the usual upgrade
 steps) and attaches `k2-overrides.zip` (without `00_user_config.cfg`, with
 `00_version.cfg` stamped to "<tag> (<commit>)", the first line of `K2_STATUS`:
 a user's report then says exactly what they run) and the two scripts from
-`installer/`. They unpack the ZIP into the printer's `/tmp`, copy it to the stick
-there and run `bootstrap.sh`; only "Overrides active" in the log of that run
+`installer/`. They unpack the ZIP into the printer's `/tmp`
+and run `bootstrap.sh` from there; only "Overrides active" in the log of that run
 counts as success, because the bootstrap also ends with 0 during a print. The part
 that runs on the printer is in both scripts, change it in both.
 Preview the notes locally with `python .github/scripts/release_notes.py

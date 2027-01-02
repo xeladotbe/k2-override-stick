@@ -32,8 +32,8 @@ module it also writes `dynamic_bed_mesh_report.json` to attach (see
 | Command | What it does |
 |---|---|
 | `K2_SET Z_OFFSET=0.02 MATERIAL=PETG PLATE="High Temp Plate"` | Changes any [setting](configuration.md#settings) from the next print on, until the next restart. A Z-offset for the running print is used at once. `MATERIAL`, `PLATE` and `PROFILE` are optional (see [Changing settings later](configuration.md#from-the-console)). |
-| `K2_SAVE` | Writes the changes by `K2_SET` to the settings file on the printer and on the stick, and the Z-offset you set on the display during this or the last print. |
-| `SET_OVERRIDE_ACTIVE VALUE=0` | Switch the overrides off without pulling the stick (`VALUE=1` switches them on again). With the stick plugged in, the next restart or re-plug switches them on again. |
+| `K2_SAVE` | Writes the changes by `K2_SET` to the settings file on the printer (and on the stick, if one is plugged in), and the Z-offset you set on the display during this or the last print. |
+| `SET_OVERRIDE_ACTIVE VALUE=0` | Switches the overrides off, the printer then behaves like stock. They stay off after a restart too. `VALUE=1` or installing a new version switches them on again. |
 | `APPLY_MATERIAL_Z_OFFSET MATERIAL=PETG BED_TYPE="High Temp Plate"` | Shows and applies the Z-offset for that combination (only outside a print). `FILAMENT_PROFILE="…"` adds a [filament profile's own settings](configuration.md#per-filament-settings). |
 | `K2_FILAMENT_Z_OFFSET Z=0.045` | Sets this print's Z-offset, keeping a fresh mesh's drift correction (meant for the filament profile's start G-code, see [Z-offset in the filament profile](configuration.md#z-offset-in-the-filament-profile)). |
 | `K2_CLEAR_MESH_CACHE` | Deletes all cached meshes (never the `default` profile). |

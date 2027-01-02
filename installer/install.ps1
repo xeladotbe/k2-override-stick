@@ -1,4 +1,4 @@
-# Installs or updates k2-overrides over SSH (Windows 10/11). The USB stick has to be in the printer.
+# Installs or updates k2-overrides over SSH (Windows 10/11). A USB stick in the printer gets a copy, but none is needed.
 # Usage: irm https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.ps1 | iex
 #    or: powershell -ExecutionPolicy Bypass -File install.ps1 [-Printer <ip>] [-Version v0.9.0-beta.2] [-Zip <file>]
 # The environment variable K2_SSH_PASSWORD skips the password question.
@@ -38,27 +38,13 @@ $Remote = @'
 #!/bin/sh
 # Runs on the printer, from the unpacked folder in /tmp.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-STICK=/mnt/exUDISK
 cd /
 trap 'rm -rf "$HERE"' EXIT
-
-if ! grep -q " $STICK " /proc/mounts; then
-    echo "No USB stick found in the printer. Plug one in (FAT32 or exFAT) and start again."
-    exit 10
-fi
-
-echo "Copying the files to the stick ..."
-rm -f "$HERE/k2-overrides/00_user_config.cfg"
-if ! mkdir -p "$STICK/k2-overrides" || ! cp -r "$HERE/k2-overrides/." "$STICK/k2-overrides/"; then
-    echo "Could not write to the stick. Is it full or write-protected?"
-    exit 11
-fi
-sync
 
 echo "Running the bootstrap, this takes up to a minute ..."
 mark="installer run $$ $(date +%s)"
 logger -t k2-overrides "$mark"
-sh "$STICK/k2-overrides/scripts/bootstrap.sh"
+sh "$HERE/k2-overrides/scripts/bootstrap.sh"
 log=$(logread | grep k2-overrides | sed -n "/$mark/,\$p" | sed 1d)
 echo "$log"
 echo "$log" | grep -q "Overrides active" || exit 12
@@ -106,7 +92,7 @@ try {
     # A file as stdin: a PowerShell pipe would damage the binary data.
     $process = Start-Process $Ssh $sshArgs -NoNewWindow -Wait -PassThru -RedirectStandardInput $TarFile
     switch ($process.ExitCode) {
-        0 { Write-Host 'Done. Next step: the slicer, see https://github.com/xeladotbe/k2-override-stick/blob/main/docs/quick-start.md#3-set-up-the-slicer' -ForegroundColor Green }
+        0 { Write-Host 'Done. Next step: the slicer, see https://github.com/xeladotbe/k2-override-stick/blob/main/docs/quick-start.md#2-set-up-the-slicer' -ForegroundColor Green }
         255 { Stop-Install "No SSH connection. Is root access enabled, are address and password right? After a factory reset, 'ssh-keygen -R $Printer' removes the printer's old key." }
         12 { Stop-Install 'The overrides are not active, the messages above say why.' }
         default { Stop-Install "The installation did not finish (code $($process.ExitCode)), see above." }

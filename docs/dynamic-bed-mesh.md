@@ -14,12 +14,22 @@ On this page: [set it up](#set-it-up) · [check that it works](#check-that-it-wo
 
 ## Set it up
 
-You need a working installation ([Quick start](quick-start.md)). Without a stick, do
-[steps 1 and 2 by hand](#without-a-stick), then go on with step 3.
+You need a working installation ([Quick start](quick-start.md)). If you did the
+[manual installation](manual-installation.md), do
+[steps 1 and 2 by hand](#manual-installation), then go on with step 3.
 
 ### 1. Switch it on
 
-Add this to `k2-overrides/00_user_config.cfg` **on the stick**, for all prints:
+In the console, for all prints:
+
+```
+K2_SET DYNAMIC_BED_MESH=1
+K2_SAVE
+```
+
+Or only for one material: `K2_SET DYNAMIC_BED_MESH=1 MATERIAL=PLA`.
+
+If you prefer to edit `00_user_config.cfg` on the stick, add this:
 
 ```
 [k2_settings default]
@@ -33,16 +43,12 @@ Or only for one material:
 dynamic_bed_mesh: 1
 ```
 
-If the heading is already in your file, add only the second line below it. Editing the
-printer's copy in Fluidd or Mainsail doesn't install the module, and the next bootstrap
-overwrites it with the stick's file.
+If the heading is already in your file, add only the second line below it.
 
-### 2. Let the bootstrap install the module
+### 2. Switch the printer off and on
 
-With nothing printing, plug the stick in again, or restart the printer with the stick
-plugged in. If you edit the stick in the printer over the network, run the bootstrap
-[by hand](configuration.md#changing-settings-later). It copies the module and restarts
-Klipper.
+The printer installs the module at the start and restarts Klipper once more. That can
+take two minutes. If you changed the file on the stick, plugging it in again is enough.
 
 Then type `K2_STATUS` in the console. A line that starts with
 `dynamic_bed_mesh module:` means the module is there. After a later *update* of the module, switch
@@ -126,7 +132,7 @@ Then the print soaks as usual, and the console says why:
 
 | `Dynamic bed mesh not used: …` | What to do |
 |---|---|
-| `the dynamic_bed_mesh module is not installed` | Repeat [step 2](#2-let-the-bootstrap-install-the-module). If it stays like this, `ssh root@<printer-ip> "logread \| grep k2-overrides"` says why. |
+| `the dynamic_bed_mesh module is not installed` | Repeat [step 2](#2-switch-the-printer-off-and-on). If it stays like this, `ssh root@<printer-ip> "logread \| grep k2-overrides"` says why. |
 | `dynamic_bed_mesh has no calibration` | Do [step 3](#3-calibrate). |
 | `dynamic_bed_mesh is calibrated up to 73C` | This print's bed is hotter. Calibrate at that temperature. |
 | `dynamic_bed_mesh does not know the past of the bed yet` | Nothing. It can happen after the printer was switched off with a warm bed, and passes once the bed has cooled down. |
@@ -175,8 +181,8 @@ dynamic_bed_mesh_max_correction: 0.4
 
 - **For one print:** `K2_DYNAMIC_BED_MESH=0` on the
   [`START_PRINT` line](configuration.md#per-print-overrides).
-- **For good:** set `dynamic_bed_mesh` to `0` on the stick (everywhere it is `1`) and let
-  the bootstrap run. Klipper then no longer loads the module. Your calibration stays, in
+- **For good:** set `dynamic_bed_mesh` to `0` (everywhere it is `1`), then switch the printer
+  off and on. Klipper then no longer loads the module. Your calibration stays, in
   case you switch it on again.
 
 ## Feedback
@@ -191,15 +197,14 @@ your [GitHub discussion](https://github.com/xeladotbe/k2-override-stick/discussi
 contains no names of printed files, no serial number and no network address, and nothing
 is sent on its own.
 
-## Without a stick
+## Manual installation
 
 The module belongs outside the configuration folder, so Fluidd and Mainsail can't upload
 it: this part needs SSH access.
 
-If you can put a USB stick into the printer, the stick installation is easier: copy the
-whole `k2-overrides` folder onto it
-[with `scp`](troubleshooting.md#updating-and-firmware-updates) and run the bootstrap. It
-installs the module too, and puts it back after a firmware update.
+With SSH access, the [installer](quick-start.md#1-install) is easier: it installs the
+module too, and puts it back after a firmware update. It keeps the settings of a manual
+installation.
 
 Otherwise, on top of the [manual installation](manual-installation.md):
 

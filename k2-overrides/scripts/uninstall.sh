@@ -4,10 +4,10 @@
 #
 # Removes everything bootstrap.sh set up, cached mesh profiles included, and
 # restarts Klipper. The stick can stay plugged in: the triggers go first.
-#   ssh root@<printer-ip> "sh /mnt/exUDISK/k2-overrides/scripts/uninstall.sh"
+#   ssh root@<printer-ip> "sh /mnt/UDISK/.k2-overrides/source/scripts/uninstall.sh"
 
 # Run from a private copy in /tmp, like bootstrap.sh (keeps the stick unmountable).
-# K2_UNINSTALL_COPY: the folder it was started from (on the stick: its data backup goes too).
+# K2_UNINSTALL_COPY: the folder it was started from.
 if [ -z "$K2_UNINSTALL_COPY" ]; then
     run_dir="/tmp/k2-overrides-run.$$"
     mkdir -p "$run_dir"
@@ -91,7 +91,7 @@ rm -f "${EXTRAS_DIR:?}/k2_macro_cache.cfg" "${EXTRAS_DIR:?}/k2_macro_cache.py" "
 for name in k2_config.cfg k2_config.py k2_config.pyc k2_user_config.py k2_user_config.pyc; do
     rm -f "${EXTRAS_DIR:?}/$name"
 done
-rm -f "${CUSTOM_DIR:?}/00_user_config.bak"
+rm -f "${CUSTOM_DIR:?}/00_user_config.bak" "${CUSTOM_DIR:?}/00_user_config_rejected.txt"
 for name in .json .json.old _state.json _record.json _meshes.json _report.json _log.csv; do
     rm -f "$CONFIG_DIR/dynamic_bed_mesh$name"
 done
@@ -99,10 +99,12 @@ rm -rf "$CACHE_DIR"
 log "Uninstall: removed the includes and config files"
 
 # The bootstrap's backup of .variables.cfg on the stick, else a reinstall would restore it.
-if [ -f "$K2_UNINSTALL_COPY/.variables.cfg.bak" ]; then
-    rm -f "$K2_UNINSTALL_COPY/.variables.cfg.bak"
-    log "Uninstall: removed the data backup on the stick"
-fi
+for dir in "$K2_UNINSTALL_COPY" /mnt/exUDISK/k2-overrides; do
+    if [ -f "$dir/.variables.cfg.bak" ]; then
+        rm -f "$dir/.variables.cfg.bak"
+        log "Uninstall: removed the data backup in $dir"
+    fi
+done
 
 # 5. Load the stock configuration.
 restart_klipper

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Alexander Martin, MIT License
 # https://github.com/xeladotbe/k2-override-stick
 #
-# Shared Moonraker HTTP helpers for bootstrap.sh/teardown.sh.
+# Shared Moonraker HTTP helpers for bootstrap.sh/uninstall.sh.
 # Plain HTTP over nc, since this BusyBox has neither curl nor wget. Meant to
 # be sourced (". common.sh"), not executed directly.
 
@@ -28,6 +28,10 @@ http_post() {
 
 gcode_call() {
     http_post "/printer/gcode/script" "{\"script\":\"$1\"}"
+}
+
+stick_mounted() {
+    grep -q " /mnt/exUDISK " /proc/mounts
 }
 
 # Waits (max ~2 min) until Klipper has left its startup phase, i.e. Moonraker
@@ -101,7 +105,7 @@ restart_klipper() {
 # Copies the file names on stdin (one per line) from $1 (source dir) into $2
 # (dest dir), but only those that differ by content from what's already there,
 # logging each copy with the $3 prefix. The caller passes the names rather than
-# a glob, so files it deliberately ignores stay out (bootstrap: stick_cfgs).
+# a glob, so files it deliberately ignores stay out (bootstrap: shipped_cfgs).
 # Exit status 0 if anything was copied, 1 if nothing changed -- use in an
 # `if ... | sync_cfg_files ...; then` check.
 sync_cfg_files() {

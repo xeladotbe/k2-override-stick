@@ -1,11 +1,17 @@
 # Configuration
 
-Your settings go into `k2-overrides/00_user_config.cfg` on the stick. List only
-what you want to change, everything else keeps the value from `00_defaults.cfg`.
+The easiest way is the console: [`K2_SET` and `K2_SAVE`](#from-the-console). They
+change the settings file for you, `00_user_config.cfg`. Where it is:
+
+- **With a USB stick:** `k2-overrides/00_user_config.cfg` on the stick.
+- **Without one:** `custom/00_user_config.cfg` on the printer, in Fluidd or Mainsail.
+  It uses the [advanced notation](#advanced-notation).
+
+List only what you want to change, everything else keeps the value from `00_defaults.cfg`.
 The bootstrap creates the file if it is missing, and a new version never
 overwrites it.
 
-**Which part do I need?** With the stick, the first two or three are usually enough.
+**Which part do I need?** The first three are usually enough.
 
 | I want to | Read |
 |---|---|
@@ -14,18 +20,16 @@ overwrites it.
 | get a change onto the printer | [Changing settings later](#changing-settings-later) |
 | give one brand of filament its own values | [Per-filament settings](#per-filament-settings) |
 | change something for a single print | [Per-print overrides](#per-print-overrides) |
-| install without the stick, or set the bed screws | [Advanced notation](#advanced-notation) |
+| edit the file without a stick, or set the bed screws | [Advanced notation](#advanced-notation) |
 | change one of Creality's Klipper options | [Other Klipper settings](#other-klipper-settings) |
 
 ## Simple notation
 
 Plain `name: value` lines under a heading that says what they apply to.
 
-> **Only works if the bootstrap applies your changes**, i.e. by plugging in the
-> stick or running `bootstrap.sh`. If you put the file onto the printer yourself
-> ([manual installation](manual-installation.md), Fluidd or Mainsail), use the
-> [advanced notation](#advanced-notation): Klipper doesn't know these headings and
-> would not start.
+> **Only for the file on the stick.** If you edit the one on the printer (Fluidd,
+> Mainsail), use the [advanced notation](#advanced-notation): Klipper doesn't know
+> these headings and would not start.
 
 ```
 [k2_settings default]
@@ -83,7 +87,7 @@ printer's `custom/00_user_config.cfg` holds a translation into the
 ## Settings
 
 The defaults below are those of the latest release. The ones that apply to your
-printer are in `00_defaults.cfg` on your stick. A material's default also covers
+printer are in `custom/00_defaults.cfg` (Fluidd, Mainsail). A material's default also covers
 its variants, e.g. ABS-GF.
 
 | Setting | Default | Meaning |
@@ -95,7 +99,7 @@ its variants, e.g. ABS-GF.
 | `small_print_coverage_pct` | `0` (PLA `15`) | A print covering less than this % of the bed is [small](how-it-works.md#small-prints) and skips the soak, `0` = never. |
 | `small_print_max_size` | `150` | A small print must also be at most this many mm wide and deep, all objects and the prime tower together, `0` = no limit. |
 | `small_print_adaptive_mesh` | `1` | Small prints: `1` = mesh only around the print, `0` = use the cached full mesh. With `dynamic_bed_mesh` also for larger prints: `0` = always a full fresh mesh. |
-| `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed by the bootstrap once this is `1` in the file on the stick) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](dynamic-bed-mesh.md#3-calibrate) at this bed temperature or higher; otherwise soak and cache as usual. |
+| `dynamic_bed_mesh` | `0` | `1` = no heat soak where the experimental `dynamic_bed_mesh` module (installed at the next start once this is `1` in your settings) can follow the bed: each print gets a fresh mesh that the module moves along with the warming bed. Needs a [`K2_DYNAMIC_BED_MESH_CALIBRATE`](dynamic-bed-mesh.md#3-calibrate) at this bed temperature or higher; otherwise soak and cache as usual. |
 | `dynamic_bed_mesh_soak_minutes` | `0` | Only with `dynamic_bed_mesh`: soak this many minutes before the fresh mesh. The bed moves most at the beginning, so the module has less left to predict. `0` = start at once. Never longer than `soak_minutes`, which stays the soak for prints the module can't follow. |
 | `dynamic_bed_mesh_warm_start` | `adaptive` | Only with `dynamic_bed_mesh`: the mesh if the bed was warm for long or is cooling, for example right after another print. `adaptive` = only around the print, as after a cold start, `full` = the whole bed. One value for all prints. |
 | `dynamic_bed_mesh_max_correction` | `0.5` | Only with `dynamic_bed_mesh`: the module moves no point of the mesh further than this many mm (`0.05` to `1`). |
@@ -104,7 +108,7 @@ its variants, e.g. ABS-GF.
 | `mesh_stable_tolerance` | `0.03` | How many mm the bed may [move while a mesh is measured](how-it-works.md#a-bed-that-is-still-moving) for it to be cached, `0` = no check. |
 | `mesh_drift_correction` | `0.5` | Part of that movement added to the print's Z-offset, `0` = off. |
 | `tune_profile` | `'good'` | `off`, `good` or `best`: [use the `K2_HEAT_SOAK_CALIBRATE` results](tuning.md#using-the-results). One value for all prints. |
-| `macro_cache` | `off` | `on` = Klipper starts faster (experimental): the bootstrap installs a small Klipper module that keeps the compiled macros of this project on the printer instead of compiling them at every start. The first start after an update is as slow as before. One value for all prints, only in the file on the stick ([manual installation](manual-installation.md#macro-cache-by-hand)). |
+| `macro_cache` | `off` | `on` = Klipper starts faster (experimental): the bootstrap installs a small Klipper module that keeps the compiled macros of this project on the printer instead of compiling them at every start. The first start after an update is as slow as before. One value for all prints. Needs a new start after saving ([manual installation](manual-installation.md#macro-cache-by-hand)). |
 
 The `screw_*` settings of `K2_SCREWS_TILT` are listed under
 [Leveling the bed screws](tuning.md#leveling-the-bed-screws).
@@ -131,11 +135,11 @@ K2_SAVE
 - **How long:** without `K2_SAVE` the change is gone after the next restart. `K2_STATUS`
   lists what isn't saved yet.
 - **Where it is saved:** in the settings file on the printer, and in the one on the stick
-  if it is plugged in. Your comments stay, and the previous version is kept next to it as
-  `00_user_config.bak`. If the stick is out, it gets the change when you plug it in again,
+  if one is plugged in. Your comments stay, and the previous version is kept next to it as
+  `00_user_config.bak`. If you pulled the stick, it gets the change when you plug it in again,
   unless you changed the same setting on it meanwhile.
 - **A restart is still needed** for `macro_cache`, and for `dynamic_bed_mesh` if its module
-  isn't installed yet: save, then switch the printer off and on with the stick plugged in.
+  isn't installed yet: save, then switch the printer off and on.
 
 **Keep a Z-offset you set on the display:** adjust it during the print and run `K2_SAVE`,
 during the print or after it (before the next one ends). It is saved only for this material
@@ -145,8 +149,15 @@ slicer (`K2_Z_OFFSET=`, `K2_FILAMENT_Z_OFFSET`) can't be saved this way, change 
 
 ### In the file
 
-The copy on the stick is the one that counts. The bootstrap applies it and
-restarts Klipper, so change it while nothing is printing.
+Applying a changed file restarts Klipper, so do it while nothing is printing.
+
+**Without a stick:** edit `custom/00_user_config.cfg` in Fluidd or Mainsail and run
+`FIRMWARE_RESTART`. If Klipper doesn't start because of a typo, switch the printer off
+and on: the previous settings come back, and your file is kept as
+`custom/00_user_config_rejected.txt`. Klipper modules (`dynamic_bed_mesh`,
+`macro_cache`) are only installed or removed when the printer is switched off and on.
+
+**With a stick,** the copy on the stick is the one that counts:
 
 - **Stick out:** pull it, edit `k2-overrides/00_user_config.cfg` on your computer
   and plug it back in.
@@ -165,8 +176,9 @@ restarts Klipper, so change it while nothing is printing.
   ssh root@<printer-ip> "sh /mnt/exUDISK/k2-overrides/scripts/bootstrap.sh"
   ```
 
-Don't edit `custom/00_user_config.cfg` on the printer, the next bootstrap
-overwrites it. Keep backups under a name that doesn't end in `.cfg`, e.g.
+With a stick, don't edit `custom/00_user_config.cfg` on the printer: the next start
+or plug-in overwrites it with the stick's. If there is no settings file on the stick, it
+gets a copy of the printer's. Keep backups under a name that doesn't end in `.cfg`, e.g.
 `00_user_config_old.txt`: a second `00_user_config*.cfg` would win over the real
 one, so the bootstrap ignores it.
 
@@ -214,7 +226,7 @@ brand or variant needs its own (calibrate its flow ratio first), give it
 settings under the name of its filament profile in the slicer:
 
 1. Add `FILAMENT_PROFILE=` to the `START_PRINT` line of the
-   [slicer setup](quick-start.md#3-set-up-the-slicer), after `BED_TYPE="..."`.
+   [slicer setup](quick-start.md#2-set-up-the-slicer), after `BED_TYPE="..."`.
    Creality Print fills in the filament profile's name:
 
    ```

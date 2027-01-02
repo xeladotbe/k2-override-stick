@@ -4,12 +4,12 @@
 #
 # Boot counterpart of /etc/hotplug.d/block/95-k2-overrides. Coldplug may fire
 # before Klipper is up, or not at all, so once the system is up: apply the
-# stick if it is there, else deactivate the overrides (stick pulled while the
-# printer was off, no hotplug "remove" ran). Runs in the background.
+# stick if it is there, else the printer's own copy (repairs what a firmware
+# update reset, installs modules that were switched on). Runs in the background.
 START=99
 
-STICK_ROOT="/mnt/exUDISK/k2-overrides"
-CACHE_TEARDOWN="/mnt/UDISK/.k2-overrides/teardown.sh"
+STICK_BOOTSTRAP="/mnt/exUDISK/k2-overrides/scripts/bootstrap.sh"
+PRINTER_BOOTSTRAP="/mnt/UDISK/.k2-overrides/source/scripts/bootstrap.sh"
 
 boot_apply() {
     tries=0
@@ -19,12 +19,12 @@ boot_apply() {
         tries=$((tries + 1))
     done
 
-    if [ -d "$STICK_ROOT" ]; then
-        logger -t k2-overrides "Boot: stick found, applying overrides"
-        sh "$STICK_ROOT/scripts/bootstrap.sh"
-    elif [ -x "$CACHE_TEARDOWN" ]; then
-        logger -t k2-overrides "Boot: no stick, deactivating overrides"
-        sh "$CACHE_TEARDOWN"
+    if [ -f "$STICK_BOOTSTRAP" ]; then
+        logger -t k2-overrides "Boot: stick found, applying it"
+        sh "$STICK_BOOTSTRAP"
+    elif [ -f "$PRINTER_BOOTSTRAP" ]; then
+        logger -t k2-overrides "Boot: applying the printer's copy"
+        sh "$PRINTER_BOOTSTRAP"
     fi
 }
 

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs or updates k2-overrides over SSH (macOS, Linux). The USB stick has to be in the printer.
+# Installs or updates k2-overrides over SSH (macOS, Linux). A USB stick in the printer gets a copy, but none is needed.
 # Usage: curl -fsSL https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.sh | sh
 #    or: sh install.sh [printer-ip] [version tag, e.g. v0.9.0-beta.2]   (with curl: ... | sh -s -- <printer-ip> <tag>)
 # K2_SSH_PASSWORD skips the password question, K2_ZIP uses a local k2-overrides.zip.
@@ -71,27 +71,13 @@ cat > "$WORK/files/remote.sh" <<'REMOTE'
 #!/bin/sh
 # Runs on the printer, from the unpacked folder in /tmp.
 HERE="$(cd "$(dirname "$0")" && pwd)"
-STICK=/mnt/exUDISK
 cd /
 trap 'rm -rf "$HERE"' EXIT
-
-if ! grep -q " $STICK " /proc/mounts; then
-    echo "No USB stick found in the printer. Plug one in (FAT32 or exFAT) and start again."
-    exit 10
-fi
-
-echo "Copying the files to the stick ..."
-rm -f "$HERE/k2-overrides/00_user_config.cfg"
-if ! mkdir -p "$STICK/k2-overrides" || ! cp -r "$HERE/k2-overrides/." "$STICK/k2-overrides/"; then
-    echo "Could not write to the stick. Is it full or write-protected?"
-    exit 11
-fi
-sync
 
 echo "Running the bootstrap, this takes up to a minute ..."
 mark="installer run $$ $(date +%s)"
 logger -t k2-overrides "$mark"
-sh "$STICK/k2-overrides/scripts/bootstrap.sh"
+sh "$HERE/k2-overrides/scripts/bootstrap.sh"
 log=$(logread | grep k2-overrides | sed -n "/$mark/,\$p" | sed 1d)
 echo "$log"
 echo "$log" | grep -q "Overrides active" || exit 12
@@ -120,7 +106,7 @@ SSH_ASKPASS="$WORK/askpass" SSH_ASKPASS_REQUIRE=force DISPLAY="${DISPLAY:-:0}" $
     < "$WORK/k2.tar" || rc=$?
 
 case "$rc" in
-    0) echo "Done. Next step: the slicer, see https://github.com/xeladotbe/k2-override-stick/blob/main/docs/quick-start.md#3-set-up-the-slicer" ;;
+    0) echo "Done. Next step: the slicer, see https://github.com/xeladotbe/k2-override-stick/blob/main/docs/quick-start.md#2-set-up-the-slicer" ;;
     255) fail "No SSH connection. Is root access enabled, are address and password right? After a factory reset, 'ssh-keygen -R $HOST' removes the printer's old key." ;;
     12) fail "The overrides are not active, the messages above say why." ;;
     *) fail "The installation did not finish (code $rc), see above." ;;

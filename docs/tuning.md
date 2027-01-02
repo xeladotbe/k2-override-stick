@@ -119,7 +119,7 @@ variable_screw_pitch: [0.5, 0.7, 0.5, 0.5]
 ```
 
 The defaults below are those of the latest release. The ones that apply to your
-printer are in `00_defaults.cfg` on your stick.
+printer are in `custom/00_defaults.cfg` (Fluidd, Mainsail).
 
 | Setting | Default | Meaning |
 |---|---|---|

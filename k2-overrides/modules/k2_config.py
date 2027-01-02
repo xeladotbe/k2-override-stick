@@ -143,7 +143,7 @@ class Settings:
                 logging.info('k2_config: cannot write the stick: %s', e)
                 new_stick = None
                 where += ', but the stick could not be written'
-        if new_stick is None and os.path.isfile(os.path.join(self.state, 'installed.list')):   # set up from a stick
+        if new_stick is None and os.path.isfile(os.path.join(self.state, 'stick_used')):   # written by the bootstrap
             for c in changes:
                 slot = self.uc.heading(c['section'])
                 known = [w for w in waiting if w['name'] == c['name'] and self.uc.heading(w['section']) == slot]
@@ -218,10 +218,10 @@ class K2Config:
             macro.variables = dict(macro.variables, **values)
         last = last() if callable(last) else last
         if values.get('macro_cache') is not None:
-            last = last + ['macro_cache needs a run of the bootstrap: once saved, switch the printer off and on with the stick plugged in']
+            last = last + ['macro_cache needs a new start: once saved, switch the printer off and on']
         follow = values.get('dynamic_bed_mesh')
         if follow and self.printer.lookup_object('dynamic_bed_mesh', None) is None and any(self._numbers(follow)):
-            last = last + ['The dynamic_bed_mesh module is not installed yet: once saved, switch the printer off and on with the stick plugged in']
+            last = last + ['The dynamic_bed_mesh module is not installed yet: once saved, switch the printer off and on']
         self.gcode.respond_info('\n'.join([SAY + lines[0]] + lines[1:] + last if lines else [SAY + 'done']))
 
     def _numbers(self, value):
@@ -326,7 +326,7 @@ class K2Config:
             number(float(new)), ', but not below min_z_offset (%s)' % number(low) if float(new) + shift < low else more)
 
     cmd_K2_SAVE_help = ('Writes the changes by K2_SET and the Z-offset set on the display during this or the last print '
-                        'to the settings on the printer and on the stick')
+                        'to the settings on the printer and on the stick, if there is one')
 
     def cmd_K2_SAVE(self, gcmd):
         live = self._display() if self._k2()['phase'] == 'printing' else self.kept

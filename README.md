@@ -11,13 +11,14 @@
 [![Discussions](https://img.shields.io/github/discussions/xeladotbe/k2-override-stick.svg)](https://github.com/xeladotbe/k2-override-stick/discussions)
 
 Klipper macro tweaks for the **Creality K2 series** (developed on the K2 Plus)
-that live on a USB stick, so they can be set up again after a firmware update or
-factory reset. Pull the stick and the printer behaves like stock again.
+for better first layers. Creality's own macros stay on the printer, one command
+switches back to them. A USB stick is optional: it keeps a copy for the time after
+a firmware update or factory reset.
 Until v0.8 this project was called K2 Override Stick.
 
 ![Overview: Z-offset and heat soak for every material and plate, the mesh cache, small prints, and settings from the console](docs/images/overview.svg)
 
-- **Z-offset per material and build plate**, set in one file on the stick.
+- **Z-offset per material and build plate**, set in one file.
 - **Change settings from the console** with `K2_SET` and keep them with `K2_SAVE`,
   also a Z-offset you set on the display during a print.
 - **Heat soak before the print.** The print is paused meanwhile, so cancelling
@@ -52,8 +53,7 @@ Until v0.8 this project was called K2 Override Stick.
 
 ## Quick installation
 
-You need a USB stick in the printer (it may be empty) and root access enabled
-on the printer. Then run one line on your computer:
+You need root access enabled on the printer. Then run one line on your computer:
 
 **Windows (PowerShell):**
 
@@ -67,12 +67,13 @@ irm https://github.com/xeladotbe/k2-override-stick/releases/latest/download/inst
 curl -fsSL https://github.com/xeladotbe/k2-override-stick/releases/latest/download/install.sh | sh
 ```
 
-It asks for the printer's IP address and root password, copies the latest
-release to the stick and restarts Klipper once, so don't run it during a print.
+It asks for the printer's IP address and root password, installs the latest
+release and restarts Klipper once, so don't run it during a print. If a USB stick
+is plugged in, it gets a copy of everything, your settings included.
 You can read the scripts first: [`install.ps1`](installer/install.ps1),
 [`install.sh`](installer/install.sh).
 
-Before the first print, [set up the slicer](docs/quick-start.md#3-set-up-the-slicer).
+Before the first print, [set up the slicer](docs/quick-start.md#2-set-up-the-slicer).
 
 ## Documentation
 
@@ -81,14 +82,14 @@ from the download to the first print.
 
 | Page | What's in it |
 |---|---|
-| [Quick start](docs/quick-start.md) | installation from a USB stick, slicer setup, first settings |
+| [Quick start](docs/quick-start.md) | installation, slicer setup, first settings |
 | [Configuration](docs/configuration.md) | simple and advanced notation, every setting, per print and per filament |
 | [Tuning and leveling](docs/tuning.md) | `K2_HEAT_SOAK_CALIBRATE`, leveling the bed screws |
 | [Dynamic bed mesh](docs/dynamic-bed-mesh.md) | experimental: print without the heat soak, a Klipper module moves the mesh along with the warming bed |
 | [Console commands](docs/commands.md) | all commands at a glance |
 | [How it works](docs/how-it-works.md) | print start, heat soak, mesh cache, console messages |
 | [Troubleshooting](docs/troubleshooting.md) | problems, updates, pre-releases, firmware updates, uninstalling, limitations |
-| [Manual installation](docs/manual-installation.md) | without a stick and without SSH |
+| [Manual installation](docs/manual-installation.md) | without SSH |
 | [Design notes](docs/DESIGN.md) | for developers: decisions and firmware findings |
 
 ---

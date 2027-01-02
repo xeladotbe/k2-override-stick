@@ -1,26 +1,34 @@
 # How it works
 
-## The stick
+## Installation and stick
 
-A firmware update on the K2 Plus can reset the printer configuration, and a
-factory reset wipes it completely. This project keeps all of its files on a USB
-stick instead. From the stick, `bootstrap.sh` sets the printer up:
+The installer copies this project to the printer and runs `bootstrap.sh`, which sets
+the printer up:
 
-1. installs two tiny trigger scripts on the printer: one reacts when the stick
-   is plugged in or removed, the other runs at every boot,
-2. copies the `.cfg` files into the printer's config (`printer_data/config/custom/`)
+1. keeps a complete copy of the files on the printer
+   (`/mnt/UDISK/.k2-overrides/source`), for every later start,
+2. installs two tiny trigger scripts: one reacts when a stick is plugged in, the other
+   runs at every boot,
+3. copies the `.cfg` files into the printer's config (`printer_data/config/custom/`)
    and adds one line to `printer.cfg`: `[include custom/k2_overrides.cfg]`,
    which includes the rest. Your settings file is checked on the way, and the
    [simple notation](configuration.md#simple-notation) is translated,
-3. renames the stock macros it extends (e.g. `START_PRINT` becomes
+4. renames the stock macros it extends (e.g. `START_PRINT` becomes
    `START_PRINT_STOCK`; a backup of the original `gcode_macro.cfg` is kept),
-4. sets Creality's `forced_leveling` in `printer.cfg` to `false` if it is on
+5. sets Creality's `forced_leveling` in `printer.cfg` to `false` if it is on
    (it forces a full mesh before every print),
-5. restarts Klipper if anything changed and switches the overrides on.
+6. restarts Klipper if anything changed and switches the overrides on.
 
-It runs automatically whenever the stick is plugged in or the printer boots;
-only the very first time (and after a factory reset) you start it by hand.
-When the stick is removed, the overrides are switched off. The files stay on the
+The same runs at every start and repairs what a firmware update reset. If nothing
+changed, it does nothing. After a factory reset, which wipes the printer completely,
+you have to install it again.
+
+**A USB stick is optional.** It holds a second copy with your settings and the results
+of your calibrations, which survives a factory reset. While a stick with a
+`k2-overrides` folder is in the printer, its version and its settings are the ones that
+count. Pulling it changes nothing.
+
+`SET_OVERRIDE_ACTIVE VALUE=0` switches everything off: the files stay on the
 printer but pass everything straight through to the stock macros.
 
 ## How a print runs

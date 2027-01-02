@@ -1,8 +1,8 @@
 [gcode_macro USER_CONFIG]
 # ============================================================================
 # Your own settings, advanced notation: Klipper's own, works with and without
-# the stick. Save this file as 00_user_config.cfg next to the other .cfg files,
-# then uncomment and adjust what you need.
+# the stick. Without one, this is custom/00_user_config.cfg on the printer: edit
+# it in Fluidd or Mainsail and run FIRMWARE_RESTART.
 #
 # With the stick there is also the simple notation, [k2_settings PETG] headings
 # (00_user_config.cfg.example). Both may be used in one file, but not for the
@@ -135,7 +135,7 @@
 #
 # === dynamic_bed_mesh ===
 #   1 = instead of the heat soak, a fresh mesh for each print that the
-#   dynamic_bed_mesh module (experimental, installed by the stick) moves along with the
+#   dynamic_bed_mesh module (experimental, installed by the bootstrap) moves along with the
 #   warming bed. Only where the module can, otherwise soak and cache as usual.
 #   Run K2_DYNAMIC_BED_MESH_CALIBRATE once before.
 #
